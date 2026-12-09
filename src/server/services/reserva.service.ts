@@ -19,11 +19,14 @@ export class ReservaService {
 
   async resumo(competencia: string): Promise<ReservaDTO> {
     const primeira = (await this.lancamentos.primeiraCompetencia()) ?? competencia;
-    const meses = await this.resultado.periodo(primeira < competencia ? primeira : competencia, competencia);
+    const [meses, saidasAte, saidas] = await Promise.all([
+      this.resultado.periodo(primeira < competencia ? primeira : competencia, competencia),
+      this.reserva.somaSaidasAte(`${somarMeses(competencia, 1)}-01`),
+      this.reserva.saidasDoMes(competencia),
+    ]);
     const doMes = meses[meses.length - 1];
     const entradasAte = meses.reduce((s, m) => s + m.reservaCentavos, 0);
-    const saidasAte = await this.reserva.somaSaidasAte(`${somarMeses(competencia, 1)}-01`);
-    const saidasMes: SaidaReservaDTO[] = (await this.reserva.saidasDoMes(competencia)).map((s) => ({
+    const saidasMes: SaidaReservaDTO[] = saidas.map((s) => ({
       id: s.id,
       data: s.data,
       valorCentavos: s.valorCentavos,

@@ -70,35 +70,45 @@ export class RecorrenciaService {
    */
   async gerarCompetencia(competencia: string) {
     // com a reserva sobre o lucro, recorrências da categoria de reserva deixam de gerar lançamentos
-    const reservaId = reservaSobreLucro(competencia) ? (await this.categorias.buscarReserva())?.id : undefined;
-    const vigentes = (await this.recorrencias.vigentes(competencia)).filter(
-      (r) => this.dentroDasParcelas(r, competencia) && !(reservaId && r.categoriaId === reservaId),
+    const [reserva, todas, excecoes, clientes] = await Promise.all([
+      reservaSobreLucro(competencia) ? this.categorias.buscarReserva() : undefined,
+      this.recorrencias.vigentes(competencia),
+      this.excecoes.daCompetencia(competencia),
+      this.clientes.listar(),
+    ]);
+    const reservaId = reserva?.id;
+    const vigentes = todas.filter((r) => this.dentroDasParcelas(r, competencia) && !(reservaId && r.categoriaId === reservaId));
+    const clientesAtivos = new Set(clientes.filter((c) => c.ativo).map((c) => c.id));
+
+    const receitas = await Promise.all(
+      vigentes
+        .filter((x) => x.tipo === "receita" && !excecoes.has(x.id) && !(x.clienteId && !clientesAtivos.has(x.clienteId)))
+        .map((r) => this.lancamentos.criarSeNaoExistir(this.lancamentoDe(r, competencia, r.valorCentavos, "pendente"))),
     );
-    const excecoes = await this.excecoes.daCompetencia(competencia);
-    const clientesAtivos = new Set((await this.clientes.listar()).filter((c) => c.ativo).map((c) => c.id));
-    let criados = 0;
 
-    for (const r of vigentes.filter((x) => x.tipo === "receita")) {
-      if (excecoes.has(r.id) || (r.clienteId && !clientesAtivos.has(r.clienteId))) continue;
-      if (await this.lancamentos.criarSeNaoExistir(this.lancamentoDe(r, competencia, r.valorCentavos, "pendente"))) criados++;
-    }
+    // as despesas percentuais usam o total recebido, por isso vêm depois dos recebimentos
+    const [recebidoEmpresa, recebidoPessoal, geradosLista] = await Promise.all([
+      this.lancamentos.somaPorTipo(competencia, "empresa", "receita"),
+      this.lancamentos.somaPorTipo(competencia, "pessoal", "receita"),
+      this.lancamentos.gerados(competencia),
+    ]);
+    const recebidoPorEscopo = { empresa: recebidoEmpresa, pessoal: recebidoPessoal };
+    const gerados = new Map(geradosLista.map((l) => [l.recorrenciaId, l]));
 
-    const recebidoPorEscopo = {
-      empresa: await this.lancamentos.somaPorTipo(competencia, "empresa", "receita"),
-      pessoal: await this.lancamentos.somaPorTipo(competencia, "pessoal", "receita"),
-    };
-    const gerados = new Map((await this.lancamentos.gerados(competencia)).map((l) => [l.recorrenciaId, l]));
-
-    for (const r of vigentes.filter((x) => x.tipo === "despesa")) {
-      if (excecoes.has(r.id)) continue;
-      const valor = r.modo === "percentual" ? aplicarPercentual(recebidoPorEscopo[r.escopo], r.percentualBp ?? 0) : r.valorCentavos;
-      const existente = gerados.get(r.id);
-      if (!existente) {
-        if (await this.lancamentos.criarSeNaoExistir(this.lancamentoDe(r, competencia, valor, "pago"))) criados++;
-      } else if (r.modo === "percentual" && !existente.editadoManualmente && existente.totalCentavos !== valor) {
-        await this.lancamentos.atualizar(existente.id, { valorUnitCentavos: valor, totalCentavos: valor, quantidade: 1 });
-      }
-    }
+    const despesas = await Promise.all(
+      vigentes
+        .filter((x) => x.tipo === "despesa" && !excecoes.has(x.id))
+        .map(async (r) => {
+          const valor = r.modo === "percentual" ? aplicarPercentual(recebidoPorEscopo[r.escopo], r.percentualBp ?? 0) : r.valorCentavos;
+          const existente = gerados.get(r.id);
+          if (!existente) return !!(await this.lancamentos.criarSeNaoExistir(this.lancamentoDe(r, competencia, valor, "pago")));
+          if (r.modo === "percentual" && !existente.editadoManualmente && existente.totalCentavos !== valor) {
+            await this.lancamentos.atualizar(existente.id, { valorUnitCentavos: valor, totalCentavos: valor, quantidade: 1 });
+          }
+          return false;
+        }),
+    );
+    const criados = [...receitas, ...despesas].filter(Boolean).length;
     return { competencia, criados };
   }
 
@@ -112,7 +122,10 @@ export class RecorrenciaService {
     if (!vigentes.length) return;
     const inicio = vigentes.reduce((m, r) => (r.inicio < m ? r.inicio : m), competencia);
     const desde = diferencaMeses(inicio, competencia) > 36 ? somarMeses(competencia, -36) : inicio;
-    for (let c = desde; c <= competencia; c = somarMeses(c, 1)) await this.gerarCompetencia(c);
+    // cada competência só mexe nos próprios lançamentos, então os meses podem ser gerados em paralelo
+    const meses: string[] = [];
+    for (let c = desde; c <= competencia; c = somarMeses(c, 1)) meses.push(c);
+    await Promise.all(meses.map((c) => this.gerarCompetencia(c)));
   }
 
   private dentroDasParcelas(r: Recorrencia, competencia: string) {

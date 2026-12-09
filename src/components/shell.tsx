@@ -1,9 +1,10 @@
 "use client";
 
-import Link from "next/link";
+import Link, { useLinkStatus } from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import { api } from "./api";
+import { useIndicadorCarregando } from "./ui";
 import { Icone } from "./icone";
 
 const VIEWS = [
@@ -41,6 +42,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
     <Link key={v.href} href={v.href + qs} className={`nav ${pathname === v.href ? "on" : ""}`}>
       <Icone nome={v.icone} />
       {v.rotulo}
+      <Pendente />
     </Link>
   );
 
@@ -55,6 +57,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
           <i className={atual === b ? "on" : ""}><Icone nome={V(b).icone} /></i>
         </span>
         {V(atual).rotulo}
+        <Pendente />
       </Link>
     );
   };
@@ -82,4 +85,11 @@ export function Shell({ children }: { children: React.ReactNode }) {
       </nav>
     </div>
   );
+}
+
+/** marca o item da navegação clicado enquanto a página nova carrega */
+function Pendente() {
+  const { pending } = useLinkStatus();
+  useIndicadorCarregando(pending);
+  return <span aria-hidden className={`nav-pendente ${pending ? "on" : ""}`} />;
 }

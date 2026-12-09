@@ -33,10 +33,9 @@ export class HistoricoService {
   }
 
   async historico(chave: string | undefined, usuarioId?: string): Promise<HistoricoDTO> {
-    const pessoas = await this.pessoas(usuarioId);
-    const pessoa = pessoas.find((p) => p.chave === chave) ?? pessoas[0] ?? null;
     const atual = competenciaDe();
-    await this.recorrenciaService.gerarAte(atual);
+    const [pessoas] = await Promise.all([this.pessoas(usuarioId), this.recorrenciaService.gerarAte(atual)]);
+    const pessoa = pessoas.find((p) => p.chave === chave) ?? pessoas[0] ?? null;
     const primeira = (await this.lancamentos.primeiraCompetencia()) ?? atual;
     const de = primeira < atual ? primeira : atual;
     const meses: string[] = [];

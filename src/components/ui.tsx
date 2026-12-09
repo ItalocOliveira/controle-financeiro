@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter, useSearchParams, usePathname } from "next/navigation";
-import { useEffect, useState, useTransition, type ReactNode } from "react";
+import { useEffect, useOptimistic, useState, useTransition, type ReactNode } from "react";
 import { nomeCompetencia, somarMes } from "@/lib/format";
 import { Icone } from "./icone";
 
@@ -14,26 +14,60 @@ export function Chip({ cor, icone, nome }: { cor: string; icone: string; nome: s
   );
 }
 
+/**
+ * Barra de carregamento global: enquanto alguma navegação ou atualização estiver pendente,
+ * <html data-carregando> mostra a barra no topo (ver globals.css). Um contador evita que
+ * uma transição que termina apague a barra de outra que ainda está em andamento.
+ */
+let pendentes = 0;
+export function useIndicadorCarregando(pendente: boolean) {
+  useEffect(() => {
+    if (!pendente) return;
+    pendentes++;
+    document.documentElement.dataset.carregando = "";
+    return () => {
+      pendentes--;
+      if (!pendentes) delete document.documentElement.dataset.carregando;
+    };
+  }, [pendente]);
+}
+
 /** atualiza parâmetros da URL (competência, escopo, aba) mantendo os demais */
 export function useParametros() {
   const router = useRouter();
   const pathname = usePathname();
   const sp = useSearchParams();
   const [pendente, start] = useTransition();
-  const definir = (mudancas: Record<string, string>) => {
+  useIndicadorCarregando(pendente);
+  const href = (mudancas: Record<string, string>) => {
     const p = new URLSearchParams(sp.toString());
     for (const [k, v] of Object.entries(mudancas)) p.set(k, v);
-    start(() => router.push(`${pathname}?${p.toString()}`));
+    return `${pathname}?${p.toString()}`;
   };
-  return { definir, pendente };
+  /** `antes` roda dentro da transição: é onde entra o estado otimista (useOptimistic) */
+  const definir = (mudancas: Record<string, string>, antes?: () => void) => {
+    start(() => {
+      antes?.();
+      router.push(href(mudancas));
+    });
+  };
+  /** carrega a página de antemão (só no build de produção): o clique depois sai do cache, sem esperar o servidor */
+  const preCarregar = (mudancas: Record<string, string>) => router.prefetch(href(mudancas), { kind: "full" });
+  return { definir, pendente, href, preCarregar };
 }
 
 export function EscopoSeg({ escopo }: { escopo: string }) {
-  const { definir } = useParametros();
+  const { definir, preCarregar } = useParametros();
+  const [ativo, setAtivo] = useOptimistic(escopo);
+  const outro = escopo === "pessoal" ? "empresa" : "pessoal";
+  useEffect(() => {
+    preCarregar({ e: outro });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [outro]);
   return (
     <div className="seg">
       {(["pessoal", "empresa"] as const).map((e) => (
-        <button key={e} className={escopo === e ? "on" : ""} onClick={() => definir({ e })}>
+        <button key={e} className={ativo === e ? "on" : ""} onClick={() => ativo !== e && definir({ e }, () => setAtivo(e))}>
           {e === "pessoal" ? "Pessoal" : "Empresa"}
         </button>
       ))}
@@ -42,14 +76,25 @@ export function EscopoSeg({ escopo }: { escopo: string }) {
 }
 
 export function MesNav({ competencia }: { competencia: string }) {
-  const { definir } = useParametros();
+  const { definir, preCarregar } = useParametros();
+  const [mostrada, setMostrada] = useOptimistic(competencia);
+  useEffect(() => {
+    // os meses vizinhos ficam prontos para o próximo clique
+    preCarregar({ c: somarMes(competencia, -1) });
+    preCarregar({ c: somarMes(competencia, 1) });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [competencia]);
+  const ir = (delta: number) => {
+    const alvo = somarMes(mostrada, delta);
+    definir({ c: alvo }, () => setMostrada(alvo));
+  };
   return (
     <div className="month">
-      <button className="btn icon-btn" aria-label="Mês anterior" onClick={() => definir({ c: somarMes(competencia, -1) })}>
+      <button className="btn icon-btn" aria-label="Mês anterior" onClick={() => ir(-1)}>
         <Icone nome="left" />
       </button>
-      <b>{nomeCompetencia(competencia)}</b>
-      <button className="btn icon-btn" aria-label="Próximo mês" onClick={() => definir({ c: somarMes(competencia, 1) })}>
+      <b>{nomeCompetencia(mostrada)}</b>
+      <button className="btn icon-btn" aria-label="Próximo mês" onClick={() => ir(1)}>
         <Icone nome="right" />
       </button>
     </div>
@@ -92,13 +137,15 @@ export function useAcao() {
   const router = useRouter();
   const [erro, setErro] = useState<string | null>(null);
   const [ocupado, setOcupado] = useState(false);
+  const [atualizando, start] = useTransition();
+  useIndicadorCarregando(atualizando);
   const executar = async (fn: () => Promise<unknown>, aoConcluir?: () => void) => {
     setErro(null);
     setOcupado(true);
     try {
       await fn();
       aoConcluir?.();
-      router.refresh();
+      start(() => router.refresh());
       return true;
     } catch (e) {
       setErro((e as Error).message);

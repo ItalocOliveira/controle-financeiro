@@ -236,3 +236,19 @@ td small.regra{display:block;color:var(--muted);font-size:12px}
 .opcao-pdf b{display:flex;align-items:center;gap:8px;font-size:15px}
 .opcao-pdf ul{margin:10px 0 0 16px;padding:0;color:var(--muted);font-size:12px;line-height:1.6}
 @media (max-width:820px){.opcoes-pdf{grid-template-columns:1fr}}
+
+/* carregamento: barra no topo enquanto uma navegação/atualização está pendente (ver useIndicadorCarregando) */
+html[data-carregando]::before{content:"";position:fixed;top:0;left:0;height:3px;width:40%;z-index:1000;
+  background:var(--accent);border-radius:0 3px 3px 0;animation:carregando 1s ease-in-out infinite}
+@keyframes carregando{0%{left:-40%}100%{left:100%}}
+html[data-carregando] #main{opacity:.65;transition:opacity .15s .1s}
+.nav-pendente{display:none}
+.nav:has(.nav-pendente.on){background:var(--panel2);color:var(--text)}
+.nav:has(.nav-pendente.on) svg{color:var(--accent)}
+/* esqueleto (loading.tsx) */
+.esq{background:var(--panel);border:1px solid var(--line);border-radius:14px;position:relative;overflow:hidden}
+.esq::after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,transparent,color-mix(in srgb,var(--text) 6%,transparent),transparent);
+  transform:translateX(-100%);animation:esq 1.2s infinite}
+@keyframes esq{to{transform:translateX(100%)}}
+.esq-top{display:flex;gap:12px;align-items:center;margin-bottom:22px}
+@media (prefers-reduced-motion:reduce){html[data-carregando]::before,.esq::after{animation:none}}

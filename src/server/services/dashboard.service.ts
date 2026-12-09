@@ -22,13 +22,20 @@ export class DashboardService {
   async mes(competencia: string, escopo: Escopo, usuarioId?: string): Promise<ResumoMesDTO> {
     await this.recorrenciaService.gerarAte(competencia);
     // a reserva não é despesa: os lançamentos da categoria de reserva ficam fora dos totais e da distribuição
-    const reservaId = (await this.categorias.buscarReserva())?.id;
-    const lista = (await this.lancamentos.listarDoMes(competencia, escopo, "despesa")).filter((r) => r.categoria?.id !== reservaId);
+    const [reservaCat, doMes, recebimentos, resultado, pessoal, totais, ultimosDoMes, reserva] = await Promise.all([
+      this.categorias.buscarReserva(),
+      this.lancamentos.listarDoMes(competencia, escopo, "despesa"),
+      this.lancamentos.somaPorTipo(competencia, escopo, "receita"),
+      escopo === "empresa" ? this.resultadoService.mes(competencia, usuarioId) : null,
+      escopo === "pessoal" && usuarioId ? this.resultadoService.pessoal(competencia, usuarioId) : null,
+      this.lancamentos.totaisPorCategoria(competencia, escopo),
+      this.lancamentos.ultimosDoMes(competencia, escopo, 7),
+      escopo === "empresa" ? this.reservaService.resumo(competencia) : null,
+    ]);
+    const reservaId = reservaCat?.id;
+    const lista = doMes.filter((r) => r.categoria?.id !== reservaId);
     const despesas = lista.reduce((s, r) => s + r.lancamento.totalCentavos, 0);
-    const recebimentos = await this.lancamentos.somaPorTipo(competencia, escopo, "receita");
-    const resultado = escopo === "empresa" ? await this.resultadoService.mes(competencia, usuarioId) : null;
-    const pessoal = escopo === "pessoal" && usuarioId ? await this.resultadoService.pessoal(competencia, usuarioId) : null;
-    const porCategoria = (await this.lancamentos.totaisPorCategoria(competencia, escopo))
+    const porCategoria = totais
       .filter((t) => t.total > 0 && t.categoria.id !== reservaId)
       .sort((a, b) => b.total - a.total)
       .map((t) => ({
@@ -36,8 +43,9 @@ export class DashboardService {
         totalCentavos: t.total,
         percentualBp: despesas ? Math.round((t.total / despesas) * 10_000) : 0,
       }));
-    const ultimos = (await this.lancamentos.ultimosDoMes(competencia, escopo, 6))
+    const ultimos = ultimosDoMes
       .filter((r) => r.categoria?.id !== reservaId)
+      .slice(0, 6)
       .map((r) => toLancamentoDTO(r.lancamento, r.categoria));
     const socios = (resultado?.socios ?? []).map((s) => ({ nome: s.nome, percentualBp: s.percentualBp, valorCentavos: s.valorCentavos }));
     return {
@@ -51,7 +59,7 @@ export class DashboardService {
       porCategoria,
       ultimos,
       socios,
-      reserva: escopo === "empresa" ? await this.reservaService.resumo(competencia) : null,
+      reserva,
       resultado,
       pessoal,
     };
@@ -60,10 +68,14 @@ export class DashboardService {
   async ano(ano: number, escopo: Escopo): Promise<ResumoAnoDTO> {
     const meses = mesesDoAno(ano);
     const [de, ate] = [meses[0], meses[11]];
-    const porMes = await this.lancamentos.totaisPorMes(de, ate, escopo);
-    const porCatMes = await this.lancamentos.totaisPorCategoriaEMes(de, ate, escopo);
-    const cats = (await this.categorias.listar({ escopo })).filter((c) => !c.ehReserva);
-    const reservaId = (await this.categorias.buscarReserva())?.id;
+    const [porMes, porCatMes, todasCats, reservaCat] = await Promise.all([
+      this.lancamentos.totaisPorMes(de, ate, escopo),
+      this.lancamentos.totaisPorCategoriaEMes(de, ate, escopo),
+      this.categorias.listar({ escopo }),
+      this.categorias.buscarReserva(),
+    ]);
+    const cats = todasCats.filter((c) => !c.ehReserva);
+    const reservaId = reservaCat?.id;
     const reservaNoMes = (c: string) => porCatMes.find((x) => x.categoriaId === reservaId && x.competencia === c)?.total ?? 0;
 
     const mesesDTO = meses.map((c) => ({
