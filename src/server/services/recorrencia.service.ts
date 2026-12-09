@@ -1,0 +1,140 @@
+import type { NovaRecorrencia, Recorrencia } from "../db/schema";
+import {
+  toRecorrenciaDTO,
+  type AtualizarRecorrenciaDTO,
+  type CriarRecorrenciaDTO,
+  type RecorrenciaDTO,
+} from "../dto/recorrencia.dto";
+import { dataNaCompetencia, diferencaMeses, somarMeses } from "../lib/competencia";
+import { aplicarPercentual } from "../lib/dinheiro";
+import { NotFoundError } from "../lib/errors";
+import { reservaSobreLucro } from "../lib/regras";
+import type { CategoriaRepository } from "../repositories/categoria.repository";
+import type { ClienteRepository } from "../repositories/cliente.repository";
+import type { LancamentoRepository } from "../repositories/lancamento.repository";
+import type { RecorrenciaExcecaoRepository, RecorrenciaRepository } from "../repositories/recorrencia.repository";
+
+export class RecorrenciaService {
+  constructor(
+    private readonly recorrencias: RecorrenciaRepository,
+    private readonly excecoes: RecorrenciaExcecaoRepository,
+    private readonly lancamentos: LancamentoRepository,
+    private readonly clientes: ClienteRepository,
+    private readonly categorias: CategoriaRepository,
+  ) {}
+
+  async listar(filtro: { tipo?: "despesa" | "receita"; escopo?: "pessoal" | "empresa" }): Promise<RecorrenciaDTO[]> {
+    return (await this.recorrencias.listar(filtro)).map((r) => toRecorrenciaDTO(r.recorrencia, r.categoria, r.cliente));
+  }
+
+  async criar(dto: CriarRecorrenciaDTO): Promise<RecorrenciaDTO> {
+    // recebimento de cliente sem projeto informado herda o projeto do cliente
+    if (dto.tipo === "receita" && dto.clienteId && dto.projetoId === undefined) {
+      dto = { ...dto, projetoId: (await this.clientes.buscarPorId(dto.clienteId))?.projetoId ?? null };
+    }
+    const r = await this.recorrencias.criar(this.normalizar(dto));
+    return this.buscar(r.id);
+  }
+
+  async atualizar(id: string, dto: AtualizarRecorrenciaDTO): Promise<RecorrenciaDTO> {
+    if (!(await this.recorrencias.buscarPorId(id))) throw new NotFoundError("Recorrência");
+    await this.recorrencias.atualizar(id, this.normalizar(dto));
+    return this.buscar(id);
+  }
+
+  async excluir(id: string) {
+    if (!(await this.recorrencias.buscarPorId(id))) throw new NotFoundError("Recorrência");
+    // lançamentos já gerados permanecem (recorrencia_id vira null)
+    await this.recorrencias.excluir(id);
+  }
+
+  private async buscar(id: string) {
+    const r = (await this.recorrencias.listar()).find((x) => x.recorrencia.id === id);
+    if (!r) throw new NotFoundError("Recorrência");
+    return toRecorrenciaDTO(r.recorrencia, r.categoria, r.cliente);
+  }
+
+  private normalizar<T extends Partial<NovaRecorrencia>>(dto: T): T {
+    const d = { ...dto };
+    if (d.tipo === "receita") d.categoriaId ??= null;
+    if (d.tipo === "despesa") d.clienteId = null;
+    if (d.modo === "fixo") d.percentualBp = null;
+    return d;
+  }
+
+  /**
+   * Gera os lançamentos da competência a partir das recorrências vigentes, sem duplicar
+   * (índice único recorrência + competência). Ordem: recebimentos primeiro, porque as despesas
+   * em percentual usam o total recebido no mês como base. Lançamentos percentuais não editados
+   * à mão são recalculados a cada passada.
+   */
+  async gerarCompetencia(competencia: string) {
+    // com a reserva sobre o lucro, recorrências da categoria de reserva deixam de gerar lançamentos
+    const reservaId = reservaSobreLucro(competencia) ? (await this.categorias.buscarReserva())?.id : undefined;
+    const vigentes = (await this.recorrencias.vigentes(competencia)).filter(
+      (r) => this.dentroDasParcelas(r, competencia) && !(reservaId && r.categoriaId === reservaId),
+    );
+    const excecoes = await this.excecoes.daCompetencia(competencia);
+    const clientesAtivos = new Set((await this.clientes.listar()).filter((c) => c.ativo).map((c) => c.id));
+    let criados = 0;
+
+    for (const r of vigentes.filter((x) => x.tipo === "receita")) {
+      if (excecoes.has(r.id) || (r.clienteId && !clientesAtivos.has(r.clienteId))) continue;
+      if (await this.lancamentos.criarSeNaoExistir(this.lancamentoDe(r, competencia, r.valorCentavos, "pendente"))) criados++;
+    }
+
+    const recebidoPorEscopo = {
+      empresa: await this.lancamentos.somaPorTipo(competencia, "empresa", "receita"),
+      pessoal: await this.lancamentos.somaPorTipo(competencia, "pessoal", "receita"),
+    };
+    const gerados = new Map((await this.lancamentos.gerados(competencia)).map((l) => [l.recorrenciaId, l]));
+
+    for (const r of vigentes.filter((x) => x.tipo === "despesa")) {
+      if (excecoes.has(r.id)) continue;
+      const valor = r.modo === "percentual" ? aplicarPercentual(recebidoPorEscopo[r.escopo], r.percentualBp ?? 0) : r.valorCentavos;
+      const existente = gerados.get(r.id);
+      if (!existente) {
+        if (await this.lancamentos.criarSeNaoExistir(this.lancamentoDe(r, competencia, valor, "pago"))) criados++;
+      } else if (r.modo === "percentual" && !existente.editadoManualmente && existente.totalCentavos !== valor) {
+        await this.lancamentos.atualizar(existente.id, { valorUnitCentavos: valor, totalCentavos: valor, quantidade: 1 });
+      }
+    }
+    return { competencia, criados };
+  }
+
+  /**
+   * Gera todas as competências desde o início da recorrência mais antiga até a informada
+   * (limitado a 36 meses). Garante que saldos acumulados (reserva) e atrasos não dependam
+   * de o mês ter sido aberto antes.
+   */
+  async gerarAte(competencia: string) {
+    const vigentes = await this.recorrencias.vigentes(competencia);
+    if (!vigentes.length) return;
+    const inicio = vigentes.reduce((m, r) => (r.inicio < m ? r.inicio : m), competencia);
+    const desde = diferencaMeses(inicio, competencia) > 36 ? somarMeses(competencia, -36) : inicio;
+    for (let c = desde; c <= competencia; c = somarMeses(c, 1)) await this.gerarCompetencia(c);
+  }
+
+  private dentroDasParcelas(r: Recorrencia, competencia: string) {
+    return !r.parcelas || diferencaMeses(r.inicio, competencia) < r.parcelas;
+  }
+
+  private lancamentoDe(r: Recorrencia, competencia: string, valor: number, status: "pago" | "pendente") {
+    const parcela = r.parcelas ? ` (${diferencaMeses(r.inicio, competencia) + 1}/${r.parcelas})` : "";
+    return {
+      tipo: r.tipo,
+      escopo: r.escopo,
+      competencia,
+      data: dataNaCompetencia(competencia, r.dia),
+      categoriaId: r.categoriaId,
+      clienteId: r.clienteId,
+      projetoId: r.projetoId,
+      descricao: r.descricao + parcela,
+      quantidade: 1,
+      valorUnitCentavos: valor,
+      totalCentavos: valor,
+      recorrenciaId: r.id,
+      status,
+    } as const;
+  }
+}

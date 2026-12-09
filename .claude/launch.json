@@ -1,0 +1,7 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    { "name": "app", "runtimeExecutable": "npm", "runtimeArgs": ["run", "dev"], "port": 3000 },
+    { "name": "app-pglite", "runtimeExecutable": "npm", "runtimeArgs": ["run", "dev"], "port": 3000, "env": { "DATABASE_URL": "" } }
+  ]
+}

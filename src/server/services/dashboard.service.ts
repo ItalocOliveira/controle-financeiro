@@ -1,0 +1,94 @@
+import { toLancamentoDTO } from "../dto/lancamento.dto";
+import type { Escopo } from "../dto/comum.dto";
+import type { ResumoAnoDTO, ResumoMesDTO } from "../dto/dashboard.dto";
+import { mesesDoAno } from "../lib/competencia";
+import type { CategoriaRepository } from "../repositories/categoria.repository";
+import type { LancamentoRepository } from "../repositories/lancamento.repository";
+import type { SocioRepository } from "../repositories/socio.repository";
+import type { RecorrenciaService } from "./recorrencia.service";
+import type { ResultadoService } from "./resultado.service";
+import type { ReservaService } from "./reserva.service";
+
+export class DashboardService {
+  constructor(
+    private readonly lancamentos: LancamentoRepository,
+    private readonly categorias: CategoriaRepository,
+    private readonly socios: SocioRepository,
+    private readonly recorrenciaService: RecorrenciaService,
+    private readonly reservaService: ReservaService,
+    private readonly resultadoService: ResultadoService,
+  ) {}
+
+  async mes(competencia: string, escopo: Escopo, usuarioId?: string): Promise<ResumoMesDTO> {
+    await this.recorrenciaService.gerarAte(competencia);
+    // a reserva não é despesa: os lançamentos da categoria de reserva ficam fora dos totais e da distribuição
+    const reservaId = (await this.categorias.buscarReserva())?.id;
+    const lista = (await this.lancamentos.listarDoMes(competencia, escopo, "despesa")).filter((r) => r.categoria?.id !== reservaId);
+    const despesas = lista.reduce((s, r) => s + r.lancamento.totalCentavos, 0);
+    const recebimentos = await this.lancamentos.somaPorTipo(competencia, escopo, "receita");
+    const resultado = escopo === "empresa" ? await this.resultadoService.mes(competencia, usuarioId) : null;
+    const pessoal = escopo === "pessoal" && usuarioId ? await this.resultadoService.pessoal(competencia, usuarioId) : null;
+    const porCategoria = (await this.lancamentos.totaisPorCategoria(competencia, escopo))
+      .filter((t) => t.total > 0 && t.categoria.id !== reservaId)
+      .sort((a, b) => b.total - a.total)
+      .map((t) => ({
+        categoria: { id: t.categoria.id, nome: t.categoria.nome, cor: t.categoria.cor, icone: t.categoria.icone },
+        totalCentavos: t.total,
+        percentualBp: despesas ? Math.round((t.total / despesas) * 10_000) : 0,
+      }));
+    const ultimos = (await this.lancamentos.ultimosDoMes(competencia, escopo, 6))
+      .filter((r) => r.categoria?.id !== reservaId)
+      .map((r) => toLancamentoDTO(r.lancamento, r.categoria));
+    const socios = (resultado?.socios ?? []).map((s) => ({ nome: s.nome, percentualBp: s.percentualBp, valorCentavos: s.valorCentavos }));
+    return {
+      competencia,
+      escopo,
+      despesasCentavos: despesas,
+      recebimentosCentavos: recebimentos,
+      restoCentavos: resultado ? resultado.restoCentavos : recebimentos - despesas,
+      recorrentesCentavos: lista.filter((r) => r.lancamento.recorrenciaId).reduce((s, r) => s + r.lancamento.totalCentavos, 0),
+      quantidadeLancamentos: lista.length,
+      porCategoria,
+      ultimos,
+      socios,
+      reserva: escopo === "empresa" ? await this.reservaService.resumo(competencia) : null,
+      resultado,
+      pessoal,
+    };
+  }
+
+  async ano(ano: number, escopo: Escopo): Promise<ResumoAnoDTO> {
+    const meses = mesesDoAno(ano);
+    const [de, ate] = [meses[0], meses[11]];
+    const porMes = await this.lancamentos.totaisPorMes(de, ate, escopo);
+    const porCatMes = await this.lancamentos.totaisPorCategoriaEMes(de, ate, escopo);
+    const cats = (await this.categorias.listar({ escopo })).filter((c) => !c.ehReserva);
+    const reservaId = (await this.categorias.buscarReserva())?.id;
+    const reservaNoMes = (c: string) => porCatMes.find((x) => x.categoriaId === reservaId && x.competencia === c)?.total ?? 0;
+
+    const mesesDTO = meses.map((c) => ({
+      competencia: c,
+      despesasCentavos: (porMes.find((x) => x.competencia === c && x.tipo === "despesa")?.total ?? 0) - (escopo === "empresa" ? reservaNoMes(c) : 0),
+      recebimentosCentavos: porMes.find((x) => x.competencia === c && x.tipo === "receita")?.total ?? 0,
+    }));
+    const porCategoria = cats
+      .map((c) => {
+        const valores = meses.map((m) => porCatMes.find((x) => x.categoriaId === c.id && x.competencia === m)?.total ?? 0);
+        return {
+          categoria: { id: c.id, nome: c.nome, cor: c.cor, icone: c.icone },
+          meses: valores,
+          totalCentavos: valores.reduce((s, v) => s + v, 0),
+        };
+      })
+      .filter((c) => c.totalCentavos > 0);
+
+    return {
+      ano,
+      escopo,
+      meses: mesesDTO,
+      porCategoria,
+      totalDespesasCentavos: mesesDTO.reduce((s, m) => s + m.despesasCentavos, 0),
+      totalRecebimentosCentavos: mesesDTO.reduce((s, m) => s + m.recebimentosCentavos, 0),
+    };
+  }
+}
