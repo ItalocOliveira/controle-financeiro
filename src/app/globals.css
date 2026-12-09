@@ -143,7 +143,7 @@ td.r,th.r{text-align:right}
   #main .row2:has(.dist){display:contents}
   #main:has(.dist) .top{order:0}#main:has(.dist) .kpis{order:1}
   #main .dist{order:2;margin-bottom:18px}
-  #main:has(.dist) .cats{order:3}
+  #main:has(.dist) .cats{order:3}#main:has(.dist) .divisor{order:1}
   #main .row2:has(.dist)>.panel:not(.dist){order:4;margin-top:18px}
 }
 
@@ -252,3 +252,6 @@ html[data-carregando] #main{opacity:.65;transition:opacity .15s .1s}
 @keyframes esq{to{transform:translateX(100%)}}
 .esq-top{display:flex;gap:12px;align-items:center;margin-bottom:22px}
 @media (prefers-reduced-motion:reduce){html[data-carregando]::before,.esq::after{animation:none}}
+
+/* separa os indicadores do mês dos gastos por categoria */
+.divisor{border:0;border-top:1px solid var(--line);margin:4px 0 22px}

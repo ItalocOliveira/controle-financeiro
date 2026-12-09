@@ -51,6 +51,8 @@ export default async function MesPage({ searchParams }: { searchParams: SP }) {
 
       {escopo === "pessoal" && r.pessoal?.socio && r.pessoal.repasseCentavos > 0 && <ParaOndeVai r={r} />}
 
+      <hr className="divisor" />
+
       {r.porCategoria.length === 0 ? (
         <div className="panel vazio">Nenhuma despesa neste mês.</div>
       ) : (
