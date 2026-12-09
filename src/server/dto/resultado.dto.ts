@@ -38,7 +38,10 @@ export interface SocioMesDTO {
 export interface ResultadoMesDTO {
   competencia: string;
   empresaNome: string;
+  /** todos os recebimentos lançados no mês, recebidos ou não (base do lucro previsto) */
   recebimentosCentavos: number;
+  /** parte dos recebimentos que ainda não foi marcada como recebida */
+  aReceberCentavos: number;
   repassesCentavos: number;
   /** recebimentos − repasses a terceiros */
   receitaEmpresaCentavos: number;

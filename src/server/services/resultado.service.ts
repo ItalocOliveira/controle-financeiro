@@ -188,6 +188,7 @@ export class ResultadoService {
       competencia,
       empresaNome: REGRAS.nomeEmpresa,
       recebimentosCentavos: recebimentos,
+      aReceberCentavos: soma(receitas.filter((l) => l.status === "pendente")),
       repassesCentavos: repasses,
       receitaEmpresaCentavos: recebimentos - repasses,
       despesasCentavos: totalDespesas,

@@ -204,6 +204,7 @@ export class LancamentoRepository {
         tipo: lancamentos.tipo,
         totalCentavos: lancamentos.totalCentavos,
         projetoId: lancamentos.projetoId,
+        status: lancamentos.status,
         ehReserva: sql<boolean>`coalesce(${categorias.ehReserva}, false)`,
         percentual: sql<boolean>`coalesce(${recorrencias.modo} = 'percentual', false)`,
       })

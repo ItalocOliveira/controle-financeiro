@@ -112,21 +112,24 @@ function KpisEmpresa({ r, competencia }: { r: ResumoMesDTO; competencia: string 
   const projetos = x.projetos.reduce((s, p) => s + p.recebidoCentavos, 0);
   const terceiros = [...new Set(x.projetos.flatMap((p) => p.participantes.filter((y) => y.tipo === "terceiro" && y.valorCentavos > 0).map((y) => y.nome)))];
   const pendentes = x.projetos.flatMap((p) => p.participantes).filter((y) => y.tipo === "terceiro" && y.valorCentavos > 0 && !y.pagoEm).length;
+  // enquanto houver recebimento a receber, o resultado é uma previsão
+  const previsto = x.aReceberCentavos > 0 ? <span className="tag warn">previsto</span> : null;
   return (
     <div className="grid kpis">
-      <div className="kpi"><small>Recebimentos</small><b className="good">{brl(x.recebimentosCentavos)}</b>
+      <div className="kpi"><small>Recebido</small><b className="good">{brl(x.recebimentosCentavos - x.aReceberCentavos)}</b>
+        {x.aReceberCentavos > 0 && <div className="sub"><span className="warn">+ {brl(x.aReceberCentavos)} a receber</span> · {brl(x.recebimentosCentavos)} previsto no mês</div>}
         {projetos > 0 && <div className="sub">inclui {brl(projetos)} de projetos</div>}</div>
       <div className="kpi"><small>Repasses a terceiros</small><b className={x.repassesCentavos ? "warn" : ""}>{x.repassesCentavos ? "− " : ""}{brl(x.repassesCentavos)}</b>
         <div className="sub">{x.repassesCentavos ? `${terceiros.join(", ")} · ${pendentes ? `${pendentes} a pagar` : "pagos"}` : "nenhum projeto com terceiros no mês"}</div></div>
-      <div className="kpi"><small>Receita da {x.empresaNome}</small><b>{brl(x.receitaEmpresaCentavos)}</b><div className="sub">recebimentos − repasses</div></div>
+      <div className="kpi"><small>Receita da {x.empresaNome} {previsto}</small><b>{brl(x.receitaEmpresaCentavos)}</b><div className="sub">recebimentos{previsto ? " previstos" : ""} − repasses</div></div>
       <div className="kpi"><small>Despesas</small><b className="bad">{brl(x.despesasCentavos)}</b>
         {x.impostosCentavos > 0 && <div className="sub">inclui {brl(x.impostosCentavos)} de impostos</div>}</div>
-      <div className="kpi"><small>Lucro da {x.empresaNome}</small><b>{brl(x.lucroCentavos)}</b>
+      <div className="kpi"><small>Lucro da {x.empresaNome} {previsto}</small><b>{brl(x.lucroCentavos)}</b>
         <div className="sub">− {brl(x.reservaCentavos)} para a reserva{x.reservaRegra === "lucro" ? ` (${pct(x.reservaPercentualBp)})` : ""}<br />= <b>{brl(x.restoCentavos)}</b> a dividir entre os sócios</div></div>
       {r.reserva && <CardReserva reserva={r.reserva} />}
       {x.socios.map((s) => (
         <Link className="kpi socio" key={s.id} href={`/historico?p=socio:${s.id}&c=${competencia}`}>
-          <small>{s.nome} ({pct(s.percentualBp)}){s.voce ? " · você" : ""}</small>
+          <small>{s.nome} ({pct(s.percentualBp)}){s.voce ? " · você" : ""} {previsto}</small>
           <b>{brl(s.valorCentavos)}</b>
           <div className="sub">{brl(s.operacaoCentavos)} da operação{s.projetosCentavos ? ` · ${brl(s.projetosCentavos)} de projetos` : ""}{s.voce && <><br />entra como saldo no seu Pessoal</>}</div>
           <span className="ver">Ver de onde vem →</span>

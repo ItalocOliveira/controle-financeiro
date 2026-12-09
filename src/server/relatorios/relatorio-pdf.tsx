@@ -301,12 +301,13 @@ function Empresa({ r }: { r: RelatorioMesDTO }) {
   return (
     <>
       <Kpis itens={[
-        { l: "Recebimentos", v: brl(x.recebimentosCentavos), cor: VERDE, sub: projetosRec ? `${brlBase(projetosRec)} de projetos` : undefined },
+        { l: "Recebido", v: brl(x.recebimentosCentavos - x.aReceberCentavos), cor: VERDE,
+          sub: [x.aReceberCentavos ? `+ ${brlBase(x.aReceberCentavos)} a receber` : "", projetosRec ? `${brlBase(projetosRec)} de projetos` : ""].filter(Boolean).join(" · ") || undefined },
         { l: "Repasses a terceiros", v: (x.repassesCentavos ? "- " : "") + brl(x.repassesCentavos), cor: x.repassesCentavos ? VERMELHO : undefined,
           sub: terceiros.length ? (aPagar.length ? `${aPagar.length} a pagar` : "todos pagos") : "nenhum no mês" },
         { l: `Receita da ${x.empresaNome}`, v: brl(x.receitaEmpresaCentavos), sub: "recebimentos - repasses" },
         { l: "Despesas", v: brl(x.despesasCentavos), cor: VERMELHO, sub: x.impostosCentavos ? `${brlBase(x.impostosCentavos)} de impostos` : undefined },
-        { l: `Lucro da ${x.empresaNome}`, v: brl(x.lucroCentavos), cor: x.lucroCentavos < 0 ? VERMELHO : undefined, sub: "antes da reserva" },
+        { l: `Lucro da ${x.empresaNome}`, v: brl(x.lucroCentavos), cor: x.lucroCentavos < 0 ? VERMELHO : undefined, sub: x.aReceberCentavos ? "previsto, antes da reserva" : "antes da reserva" },
         { l: "Reserva em caixa", v: brl(reserva?.saldoCentavos ?? 0), sub: `+ ${brlBase(x.reservaCentavos)} no mês (${reservaTxt})` },
         ...x.socios.map((y) => ({
           l: `${y.nome} (${pctBp(y.percentualBp)})${y.voce ? " · você" : ""}`, v: brl(y.valorCentavos), destaque: true,
