@@ -81,6 +81,7 @@ app/api/**/route.ts e páginas (RSC)  →  server/controllers  →  server/servi
 | `npm run dev` / `npm run build` | desenvolvimento / build de produção |
 | `npm run lint` | checagem de tipos (`tsc --noEmit`) |
 | `npm run db:generate` / `npm run db:migrate` | gerar / aplicar migrations |
+| `npm run db:migrate:prod` | migrations em produção (pre-deploy do Railway, sem tsx) |
 | `npm run db:seed` | dados fictícios de demonstração (banco vazio) |
 | `npm run user:create -- --nome ... --email ...` | criar o usuário (senha pedida no terminal) |
 | `npm run socio:vincular -- --email ... --socio "Nome"` | ligar o usuário a um sócio |
