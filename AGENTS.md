@@ -31,7 +31,7 @@ app/api/**/route.ts e páginas (RSC)  →  server/controllers  →  server/servi
 - **Controllers** só validam a entrada com os schemas Zod de `server/dto` e delegam. Não leva regra de negócio.
 - **Services** têm as regras (recorrências, resultado do mês, reserva, projetos, histórico, relatórios).
 - **Repositories** só fazem consultas Drizzle, sem regra de negócio.
-- **`server/container.ts`** é a raiz de composição: toda dependência nova é ligada ali.
+- **`server/compor.ts`** é a raiz de composição: toda dependência nova é ligada ali. O `container.ts` só aplica `compor` ao banco do processo, e os testes de integração usam a mesma função com um banco em memória.
 - As rotas da API usam o adaptador `rota()` de `server/lib/http.ts` (sessão, JSON, `AppError` → status). As páginas chamam o controller direto.
 - A UI que tem interação fica em arquivos `cliente.tsx` (`"use client"`) ao lado da `page.tsx`.
 
@@ -79,14 +79,24 @@ app/api/**/route.ts e páginas (RSC)  →  server/controllers  →  server/servi
 | Comando | Para quê |
 | --- | --- |
 | `npm run dev` / `npm run build` | desenvolvimento / build de produção |
-| `npm run lint` | checagem de tipos (`tsc --noEmit`) |
+| `npm run lint` | checagem de tipos (`tsc --noEmit`), inclusive dos testes |
+| `npm test` / `npm run test:watch` | testes (Vitest): uma vez / reexecutando ao salvar |
+| `npm run check` | tudo o que o CI roda: `lint` + `test` + `build` |
 | `npm run db:generate` / `npm run db:migrate` | gerar / aplicar migrations |
 | `npm run db:migrate:prod` | migrations em produção (pre-deploy do Railway, sem tsx) |
 | `npm run db:seed` | dados fictícios de demonstração (banco vazio) |
 | `npm run user:create -- --nome ... --email ...` | criar o usuário (senha pedida no terminal) |
 | `npm run socio:vincular -- --email ... --socio "Nome"` | ligar o usuário a um sócio |
 
-Antes de entregar, rode `npm run lint` e `npm run build`. Se a mudança aparece na tela, confira no navegador.
+Antes de entregar, rode `npm run check` (tipos, testes e build). Se a mudança aparece na tela, confira no navegador.
+
+## Testes
+
+- **Vitest**, em `tests/`: `unidade/` (funções puras e schemas Zod) e `integracao/` (serviços reais sobre **PGlite em memória**, com as migrations de `drizzle/`). Eles não usam o `.env.local`, o `.data/` nem o Neon.
+- `tests/helpers/banco.ts` cria o banco de teste (`criarBanco`), limpa as tabelas entre os testes (`limpar`) e tem os atalhos de dados (`categoria`, `dtoLancamento`, `dtoRecorrencia`, `socios`, `usuario`).
+- Mudou uma regra de negócio (competência, recorrência, resultado, reserva)? Escreva o teste junto. Achou um bug? Escreva primeiro o teste que falha e depois corrija.
+- Valores sempre em centavos e competências em `AAAA-MM`, como no resto do código. Para testar "hoje", use `vi.useFakeTimers({ toFake: ["Date"] })`.
+- O CI (`.github/workflows/ci.yml`) roda `lint`, `test` e `build` em todo push na `main` e em todo pull request.
 
 ## PDF do mês
 

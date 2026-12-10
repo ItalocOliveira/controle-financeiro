@@ -127,7 +127,8 @@ export class RecorrenciaService {
    * de o mês ter sido aberto antes.
    */
   async gerarAte(competencia: string) {
-    const vigentes = await this.recorrencias.vigentes(competencia);
+    // inclui as já encerradas: abrir um mês depois do fim da recorrência ainda tem de gerar os meses dela
+    const vigentes = await this.recorrencias.ativasAte(competencia);
     if (!vigentes.length) return;
     const inicio = vigentes.reduce((m, r) => (r.inicio < m ? r.inicio : m), competencia);
     const desde = diferencaMeses(inicio, competencia) > 36 ? somarMeses(competencia, -36) : inicio;

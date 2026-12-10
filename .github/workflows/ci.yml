@@ -1,0 +1,43 @@
+name: CI
+
+# Roda a mesma verificação que o desenvolvedor roda antes de entregar (npm run check):
+# tipos, testes e build. Os testes usam Postgres em memória (PGlite): não precisam de banco nem de segredos.
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  verificar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Instalar dependências
+        run: npm ci
+
+      - name: Tipos (tsc)
+        run: npm run lint
+
+      - name: Testes
+        run: npm test
+
+      - name: Build
+        run: npm run build
+        env:
+          # banco vazio = PGlite embutido; o build não abre conexão
+          DATABASE_URL: ""
+          NEXT_TELEMETRY_DISABLED: "1"

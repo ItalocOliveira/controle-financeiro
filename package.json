@@ -8,12 +8,15 @@
     "build": "next build",
     "start": "next start",
     "lint": "tsc --noEmit",
+    "test": "vitest run",
+    "test:watch": "vitest",
     "db:generate": "drizzle-kit generate",
     "db:migrate": "tsx scripts/migrate.ts",
     "db:migrate:prod": "node scripts/migrate-prod.mjs",
     "db:seed": "tsx scripts/seed.ts",
     "user:create": "tsx scripts/create-user.ts",
-    "socio:vincular": "tsx scripts/vincular-socio.ts"
+    "socio:vincular": "tsx scripts/vincular-socio.ts",
+    "check": "npm run lint && npm run test && npm run build"
   },
   "dependencies": {
     "@electric-sql/pglite": "^0.6.3",
@@ -39,6 +42,7 @@
     "drizzle-kit": "^0.31.11",
     "tailwindcss": "^4.3.5",
     "tsx": "^4.23.15",
-    "typescript": "^5.9.3"
+    "typescript": "^5.9.3",
+    "vitest": "^5.1.2"
   }
 }

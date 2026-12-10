@@ -50,6 +50,11 @@ export class RecorrenciaRepository {
       );
   }
 
+  /** recorrências ativas que já começaram até a competência, mesmo as que já terminaram (para gerar os meses antigos) */
+  ativasAte(competencia: string): Promise<Recorrencia[]> {
+    return this.db.select().from(recorrencias).where(and(eq(recorrencias.ativa, true), lte(recorrencias.inicio, competencia)));
+  }
+
   async buscarPorId(id: string) {
     const [r] = await this.db.select().from(recorrencias).where(eq(recorrencias.id, id)).limit(1);
     return r;

@@ -46,7 +46,7 @@ Página (RSC)    ─► chama o controller direto (mesma camada de entrada, sem 
 | `src/server/controllers` | Um controller por recurso. Só validam a entrada e delegam |
 | `src/server/services` | `RecorrenciaService` (gera lançamentos), `ResultadoService` (lucro, repasses, reserva e sócios do mês), `ProjetoService`, `HistoricoService`, `ReservaService`, `ClienteService`, `DashboardService` etc. |
 | `src/server/repositories` | Consultas Drizzle. As listas saem ordenadas por categoria, para que lançamentos da mesma categoria fiquem juntos |
-| `src/server/container.ts` | Raiz de composição (injeção de dependências manual) |
+| `src/server/compor.ts` | Raiz de composição (injeção de dependências manual); `container.ts` a aplica ao banco do processo |
 | `src/server/lib` | Erros de domínio, competência (AAAA-MM), dinheiro (centavos), validação, adaptador HTTP |
 | `src/app/(app)` | Telas autenticadas: Mês, Ano, Lançamentos, Recorrências, Clientes, Projetos, Histórico, Categorias |
 | `src/proxy.ts` | Barra quem não tem sessão: páginas vão para `/login` e a API responde 401 |
@@ -70,6 +70,19 @@ Variáveis de regra (opcionais, veja `.env.example`): `NOME_EMPRESA` (nome exibi
 antes dela, a reserva é o que foi lançado na categoria de reserva).
 
 Sem `DATABASE_URL`, o app usa **PGlite** (Postgres embutido) em `./.data/pglite`. O PGlite só aceita um processo por vez: pare o `npm run dev` antes de rodar `db:migrate`, `db:seed` ou `user:create`.
+
+## Testes
+
+```powershell
+npm test            # roda a suíte uma vez (unitários + integração)
+npm run test:watch  # reexecuta ao salvar
+npm run check       # lint (tipos) + testes + build: o mesmo que o CI roda
+```
+
+Os testes de integração sobem um Postgres em memória (PGlite), aplicam as migrations de `drizzle/` e exercitam os serviços reais
+(competência e fatura do cartão, recorrências e parcelas, resultado da empresa, projetos, reserva e saldo pessoal).
+Não precisam de `.env.local`, de banco nem de segredos, e não tocam o `.data/` nem o Neon. O workflow
+`.github/workflows/ci.yml` roda `lint`, `test` e `build` em todo push na `main` e em todo pull request.
 
 ## Produção (Vercel + Neon)
 
