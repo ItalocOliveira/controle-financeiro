@@ -16,11 +16,12 @@ const VIEWS = [
   { href: "/projetos", rotulo: "Projetos", icone: "briefcase" },
   { href: "/historico", rotulo: "Histórico", icone: "history" },
   { href: "/categorias", rotulo: "Categorias", icone: "tag" },
+  { href: "/cartoes", rotulo: "Cartões", icone: "credit-card" },
 ];
 const V = (href: string) => VIEWS.find((v) => v.href === href)!;
 
 /** pares que viram um único item com switch na barra do celular */
-const PARES: [string, string][] = [["/mes", "/ano"], ["/lancamentos", "/recorrencias"], ["/clientes", "/projetos"]];
+const PARES: [string, string][] = [["/mes", "/ano"], ["/lancamentos", "/recorrencias"], ["/clientes", "/projetos"], ["/categorias", "/cartoes"]];
 
 export function Shell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
@@ -81,7 +82,6 @@ export function Shell({ children }: { children: React.ReactNode }) {
       <nav className="tabbar">
         {PARES.map(sw)}
         {link(V("/historico"))}
-        {link(V("/categorias"))}
       </nav>
     </div>
   );

@@ -18,10 +18,11 @@ const COR_SALDO = "#2dd4bf";
 export default async function MesPage({ searchParams }: { searchParams: SP }) {
   const { competencia, escopo } = await lerFiltros(searchParams);
   const sessao = await sessaoAtual();
-  const [r, categorias, projetos] = await Promise.all([
+  const [r, categorias, projetos, cartoes] = await Promise.all([
     container.dashboard.mes({ competencia, escopo }, sessao?.usuarioId),
     container.categorias.listar({ escopo }),
     container.projetos.listar(),
+    container.cartoes.listar(),
   ]);
   const qs = `?c=${competencia}&e=${escopo}`;
   const empresaNome = r.resultado?.empresaNome ?? r.pessoal?.empresaNome ?? "Empresa";
@@ -32,7 +33,7 @@ export default async function MesPage({ searchParams }: { searchParams: SP }) {
         <h1>Visão do mês</h1>
         <EscopoSeg escopo={escopo} />
         <MesNav competencia={competencia} />
-        <AcoesMes escopo={escopo} competencia={competencia} categorias={categorias} projetos={projetos} empresaNome={empresaNome} />
+        <AcoesMes escopo={escopo} competencia={competencia} categorias={categorias} projetos={projetos} cartoes={cartoes} empresaNome={empresaNome} />
       </div>
 
       {escopo === "empresa" ? <KpisEmpresa r={r} competencia={competencia} /> : <KpisPessoal r={r} competencia={competencia} />}

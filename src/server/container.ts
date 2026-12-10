@@ -1,6 +1,7 @@
 import "server-only";
 import { db } from "./db";
 import { AuthController } from "./controllers/auth.controller";
+import { CartaoController } from "./controllers/cartao.controller";
 import { CategoriaController } from "./controllers/categoria.controller";
 import { ClienteController } from "./controllers/cliente.controller";
 import { DashboardController } from "./controllers/dashboard.controller";
@@ -10,6 +11,7 @@ import { RelatorioController } from "./controllers/relatorio.controller";
 import { LancamentoController } from "./controllers/lancamento.controller";
 import { RecorrenciaController } from "./controllers/recorrencia.controller";
 import { ReservaController } from "./controllers/reserva.controller";
+import { CartaoRepository } from "./repositories/cartao.repository";
 import { CategoriaRepository } from "./repositories/categoria.repository";
 import { ClienteRepository } from "./repositories/cliente.repository";
 import { LancamentoRepository } from "./repositories/lancamento.repository";
@@ -20,6 +22,7 @@ import { ReservaRepository } from "./repositories/reserva.repository";
 import { SocioRepository } from "./repositories/socio.repository";
 import { UsuarioRepository } from "./repositories/usuario.repository";
 import { AuthService } from "./services/auth.service";
+import { CartaoService } from "./services/cartao.service";
 import { CategoriaService } from "./services/categoria.service";
 import { ClienteService } from "./services/cliente.service";
 import { DashboardService } from "./services/dashboard.service";
@@ -36,6 +39,7 @@ function montar() {
   const repos = {
     usuarios: new UsuarioRepository(db),
     categorias: new CategoriaRepository(db),
+    cartoes: new CartaoRepository(db),
     lancamentos: new LancamentoRepository(db),
     recorrencias: new RecorrenciaRepository(db),
     excecoes: new RecorrenciaExcecaoRepository(db),
@@ -51,10 +55,11 @@ function montar() {
   const services = {
     auth: new AuthService(repos.usuarios),
     categoria: new CategoriaService(repos.categorias, repos.lancamentos),
+    cartao: new CartaoService(repos.cartoes),
     recorrencia,
     reserva,
     resultado,
-    lancamento: new LancamentoService(repos.lancamentos, repos.categorias, repos.recorrencias, repos.excecoes, recorrencia, repos.projetos),
+    lancamento: new LancamentoService(repos.lancamentos, repos.categorias, repos.recorrencias, repos.excecoes, recorrencia, repos.projetos, repos.cartoes),
     cliente: new ClienteService(repos.clientes, repos.recorrencias, repos.lancamentos, recorrencia),
     dashboard: new DashboardService(repos.lancamentos, repos.categorias, repos.socios, recorrencia, reserva, resultado),
     projeto: new ProjetoService(repos.projetos, repos.repasses, repos.lancamentos, repos.socios, resultado, recorrencia),
@@ -65,6 +70,7 @@ function montar() {
     services: { ...services, relatorio },
     auth: new AuthController(services.auth),
     categorias: new CategoriaController(services.categoria),
+    cartoes: new CartaoController(services.cartao),
     lancamentos: new LancamentoController(services.lancamento),
     recorrencias: new RecorrenciaController(services.recorrencia),
     clientes: new ClienteController(services.cliente),

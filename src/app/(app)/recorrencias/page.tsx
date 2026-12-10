@@ -9,12 +9,13 @@ export const metadata: Metadata = { title: "Recorrências" };
 export default async function RecorrenciasPage({ searchParams }: { searchParams: SP }) {
   const { sp, competencia } = await lerFiltros(searchParams);
   const tipo = sp.t === "receita" ? "receita" : "despesa";
-  const [lista, categorias, clientes, projetos] = await Promise.all([
+  const [lista, categorias, clientes, projetos, cartoes] = await Promise.all([
     container.recorrencias.listar({ tipo }),
     container.categorias.listar({}),
     container.clientes.listar(),
     container.projetos.listar(),
+    container.cartoes.listar(),
   ]);
   return <ListaRecorrencias tipo={tipo} lista={lista} categorias={categorias} clientes={clientes} competencia={competencia}
-    projetos={projetos} empresaNome={REGRAS.nomeEmpresa} />;
+    projetos={projetos} cartoes={cartoes} empresaNome={REGRAS.nomeEmpresa} />;
 }

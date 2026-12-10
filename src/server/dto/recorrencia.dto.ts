@@ -9,6 +9,7 @@ const base = z.object({
   categoriaId: idSchema.nullish(),
   clienteId: idSchema.nullish(),
   projetoId: idSchema.nullish(),
+  cartaoId: idSchema.nullish(),
   descricao: z.string().trim().min(1, "Informe a descrição.").max(200),
   modo: z.enum(["fixo", "percentual"]).default("fixo"),
   valorCentavos: centavosSchema.default(0),
@@ -17,10 +18,12 @@ const base = z.object({
   dia: z.number().int().min(1).max(31),
   inicio: competenciaSchema,
   fim: competenciaSchema.nullish(),
+  /** total de parcelas; depois da última a recorrência é excluída */
   parcelas: z.number().int().min(1).nullish(),
+  /** número da parcela do mês de início (4 de 5 começa em 4) */
+  parcelaInicial: z.number().int().min(1).nullish(),
   ativa: z.boolean().default(true),
 });
-
 
 export const criarRecorrenciaSchema = base
   .refine((v) => v.tipo !== "despesa" || !!v.categoriaId, {
@@ -35,7 +38,11 @@ export const criarRecorrenciaSchema = base
     message: "Percentual só vale para despesas e precisa do valor em %.",
     path: ["percentualBp"],
   })
-  .refine((v) => !v.fim || v.fim >= v.inicio, { message: "Fim antes do início.", path: ["fim"] });
+  .refine((v) => !v.fim || v.fim >= v.inicio, { message: "Fim antes do início.", path: ["fim"] })
+  .refine((v) => !v.parcelaInicial || (!!v.parcelas && v.parcelaInicial <= v.parcelas), {
+    message: "A parcela inicial precisa estar dentro do total de parcelas.",
+    path: ["parcelaInicial"],
+  });
 
 export const atualizarRecorrenciaSchema = base.partial();
 
@@ -49,6 +56,7 @@ export interface RecorrenciaDTO {
   categoria: Pick<CategoriaDTO, "id" | "nome" | "cor" | "icone" | "ordem"> | null;
   cliente: { id: string; nome: string } | null;
   projetoId: string | null;
+  cartaoId: string | null;
   descricao: string;
   modo: "fixo" | "percentual";
   valorCentavos: number;
@@ -57,6 +65,7 @@ export interface RecorrenciaDTO {
   inicio: string;
   fim: string | null;
   parcelas: number | null;
+  parcelaInicial: number;
   ativa: boolean;
 }
 
@@ -71,6 +80,7 @@ export const toRecorrenciaDTO = (
   categoria,
   cliente,
   projetoId: r.projetoId,
+  cartaoId: r.cartaoId,
   descricao: r.descricao,
   modo: r.modo,
   valorCentavos: r.valorCentavos,
@@ -79,5 +89,6 @@ export const toRecorrenciaDTO = (
   inicio: r.inicio,
   fim: r.fim,
   parcelas: r.parcelas,
+  parcelaInicial: r.parcelaInicial,
   ativa: r.ativa,
 });

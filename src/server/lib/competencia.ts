@@ -33,6 +33,15 @@ export function dataNaCompetencia(c: Competencia, dia: number) {
   return `${c}-${String(Math.min(dia, ultimoDia(c))).padStart(2, "0")}`;
 }
 
+/**
+ * Competência (fatura) de uma compra: até o dia de fechamento do cartão vale o mês da data;
+ * depois do fechamento, o mês seguinte. Sem cartão, é sempre o mês da data.
+ */
+export function competenciaDaCompra(data: string, diaFechamento?: number | null): Competencia {
+  const c = data.slice(0, 7);
+  return diaFechamento && Number(data.slice(8, 10)) > diaFechamento ? somarMeses(c, 1) : c;
+}
+
 export function hojeISO(d: Date = new Date()) {
   return `${competenciaDe(d)}-${String(d.getDate()).padStart(2, "0")}`;
 }

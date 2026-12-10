@@ -1,6 +1,8 @@
 import { toLancamentoDTO, type AtualizarLancamentoDTO, type CriarLancamentoDTO, type LancamentoDTO } from "../dto/lancamento.dto";
 import type { Escopo } from "../dto/comum.dto";
 import { NotFoundError } from "../lib/errors";
+import { competenciaDaCompra } from "../lib/competencia";
+import type { CartaoRepository } from "../repositories/cartao.repository";
 import type { CategoriaRepository } from "../repositories/categoria.repository";
 import type { LancamentoRepository } from "../repositories/lancamento.repository";
 import type { ProjetoRepository } from "../repositories/projeto.repository";
@@ -17,6 +19,7 @@ export class LancamentoService {
     private readonly excecoes: RecorrenciaExcecaoRepository,
     private readonly recorrenciaService: RecorrenciaService,
     private readonly projetos: ProjetoRepository,
+    private readonly cartoes: CartaoRepository,
   ) {}
 
   /** lista do mês, já agrupada por categoria (ver LancamentoRepository.listarDoMes) */
@@ -28,20 +31,26 @@ export class LancamentoService {
   async criar(dto: CriarLancamentoDTO): Promise<LancamentoDTO> {
     if (dto.categoriaId && !(await this.categorias.buscarPorId(dto.categoriaId))) throw new NotFoundError("Categoria");
     await this.validarProjeto(dto.projetoId);
-    const competencia = dto.data.slice(0, 7);
+    const cartao = await this.buscarCartao(dto.cartaoId);
+    const competencia = dto.competencia ?? competenciaDaCompra(dto.data, cartao?.diaFechamento);
+    const parcelado = dto.repeticao === "parcelado" && !!dto.parcelas;
+    // a última parcela não gera recorrência: não sobra nada para repetir
+    const repete = dto.repeticao === "mensal" || (parcelado && dto.parcelaAtual < dto.parcelas!);
     let recorrenciaId: string | null = null;
-    if (dto.repetirTodoMes) {
+    if (repete) {
       const r = await this.recorrencias.criar({
         tipo: dto.tipo,
         escopo: dto.escopo,
         categoriaId: dto.categoriaId ?? null,
         clienteId: dto.clienteId ?? null,
         projetoId: dto.escopo === "empresa" ? dto.projetoId ?? null : null,
+        cartaoId: cartao?.id ?? null,
         descricao: dto.descricao,
         modo: "fixo",
         valorCentavos: total(dto.quantidade, dto.valorUnitCentavos),
         dia: Number(dto.data.slice(8, 10)),
         inicio: competencia,
+        ...(parcelado ? { parcelas: dto.parcelas, parcelaInicial: dto.parcelaAtual } : {}),
       });
       recorrenciaId = r.id;
     }
@@ -53,7 +62,8 @@ export class LancamentoService {
       categoriaId: dto.categoriaId ?? null,
       clienteId: dto.clienteId ?? null,
       projetoId: dto.escopo === "empresa" ? dto.projetoId ?? null : null,
-      descricao: dto.descricao,
+      cartaoId: cartao?.id ?? null,
+      descricao: parcelado ? `${dto.descricao} (${dto.parcelaAtual}/${dto.parcelas})` : dto.descricao,
       quantidade: dto.quantidade,
       valorUnitCentavos: dto.valorUnitCentavos,
       totalCentavos: total(dto.quantidade, dto.valorUnitCentavos),
@@ -68,12 +78,14 @@ export class LancamentoService {
     const atual = await this.lancamentos.buscarPorId(id);
     if (!atual) throw new NotFoundError("Lançamento");
     await this.validarProjeto(dto.projetoId);
+    await this.buscarCartao(dto.cartaoId);
     if (atual.escopo === "pessoal") dto = { ...dto, projetoId: undefined };
     const quantidade = dto.quantidade ?? Number(atual.quantidade);
     const valorUnit = dto.valorUnitCentavos ?? atual.valorUnitCentavos;
     await this.lancamentos.atualizar(id, {
       ...dto,
-      competencia: dto.data ? dto.data.slice(0, 7) : undefined,
+      // editar só a data não move o lançamento de mês: a competência muda apenas quando é informada
+      competencia: dto.competencia,
       quantidade,
       valorUnitCentavos: valorUnit,
       totalCentavos: total(quantidade, valorUnit),
@@ -88,6 +100,13 @@ export class LancamentoService {
     // sem isso a recorrência geraria o lançamento de novo no próximo acesso ao mês
     if (atual.recorrenciaId) await this.excecoes.registrar(atual.recorrenciaId, atual.competencia);
     await this.lancamentos.excluir(id);
+  }
+
+  private async buscarCartao(cartaoId?: string | null) {
+    if (!cartaoId) return undefined;
+    const c = await this.cartoes.buscarPorId(cartaoId);
+    if (!c) throw new NotFoundError("Cartão");
+    return c;
   }
 
   private async validarProjeto(projetoId?: string | null) {

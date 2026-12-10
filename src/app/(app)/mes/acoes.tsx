@@ -6,11 +6,12 @@ import { Modal } from "@/components/ui";
 import { LancamentoModal } from "@/components/lancamento-modal";
 import { SaidaReservaModal } from "@/components/saida-reserva-modal";
 import { brl, competenciaAtual, nomeCompetencia, pct } from "@/lib/format";
+import type { CartaoDTO } from "@/server/dto/cartao.dto";
 import type { CategoriaDTO } from "@/server/dto/categoria.dto";
 import type { ProjetoDTO } from "@/server/dto/projeto.dto";
 import type { ReservaDTO } from "@/server/dto/reserva.dto";
 
-export function AcoesMes(p: { escopo: "pessoal" | "empresa"; competencia: string; categorias: CategoriaDTO[]; projetos: ProjetoDTO[]; empresaNome: string }) {
+export function AcoesMes(p: { escopo: "pessoal" | "empresa"; competencia: string; categorias: CategoriaDTO[]; projetos: ProjetoDTO[]; cartoes: CartaoDTO[]; empresaNome: string }) {
   const [aberto, setAberto] = useState(false);
   const [pdf, setPdf] = useState(false);
   return (

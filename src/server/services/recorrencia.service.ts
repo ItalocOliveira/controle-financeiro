@@ -14,6 +14,11 @@ import type { ClienteRepository } from "../repositories/cliente.repository";
 import type { LancamentoRepository } from "../repositories/lancamento.repository";
 import type { RecorrenciaExcecaoRepository, RecorrenciaRepository } from "../repositories/recorrencia.repository";
 
+/** competência da última parcela de uma recorrência parcelada */
+function ultimaCompetencia(r: Recorrencia) {
+  return somarMeses(r.inicio, (r.parcelas ?? 1) - r.parcelaInicial);
+}
+
 export class RecorrenciaService {
   constructor(
     private readonly recorrencias: RecorrenciaRepository,
@@ -32,13 +37,15 @@ export class RecorrenciaService {
     if (dto.tipo === "receita" && dto.clienteId && dto.projetoId === undefined) {
       dto = { ...dto, projetoId: (await this.clientes.buscarPorId(dto.clienteId))?.projetoId ?? null };
     }
-    const r = await this.recorrencias.criar(this.normalizar(dto));
+    const { parcelaInicial, ...resto } = dto;
+    const r = await this.recorrencias.criar(this.normalizar({ ...resto, ...(parcelaInicial ? { parcelaInicial } : {}) }));
     return this.buscar(r.id);
   }
 
   async atualizar(id: string, dto: AtualizarRecorrenciaDTO): Promise<RecorrenciaDTO> {
     if (!(await this.recorrencias.buscarPorId(id))) throw new NotFoundError("Recorrência");
-    await this.recorrencias.atualizar(id, this.normalizar(dto));
+    const { parcelaInicial, ...resto } = dto;
+    await this.recorrencias.atualizar(id, this.normalizar({ ...resto, ...(parcelaInicial ? { parcelaInicial } : {}) }));
     return this.buscar(id);
   }
 
@@ -59,6 +66,8 @@ export class RecorrenciaService {
     if (d.tipo === "receita") d.categoriaId ??= null;
     if (d.tipo === "despesa") d.clienteId = null;
     if (d.modo === "fixo") d.percentualBp = null;
+    // sem total de parcelas não há parcela inicial
+    if (d.parcelas === null) d.parcelaInicial = 1;
     return d;
   }
 
@@ -126,14 +135,25 @@ export class RecorrenciaService {
     const meses: string[] = [];
     for (let c = desde; c <= competencia; c = somarMeses(c, 1)) meses.push(c);
     await Promise.all(meses.map((c) => this.gerarCompetencia(c)));
+    await this.excluirConcluidas(vigentes, competencia);
+  }
+
+  /**
+   * Recorrência parcelada cuja última parcela já ficou para trás é excluída: o lançamento de cada parcela
+   * continua (recorrencia_id vira null). Só passa daqui depois de gerar todos os meses até a competência,
+   * então a última parcela já existe quando a regra some.
+   */
+  private async excluirConcluidas(vigentes: Recorrencia[], competencia: string) {
+    const concluidas = vigentes.filter((r) => r.parcelas && ultimaCompetencia(r) < competencia);
+    await Promise.all(concluidas.map((r) => this.recorrencias.excluir(r.id)));
   }
 
   private dentroDasParcelas(r: Recorrencia, competencia: string) {
-    return !r.parcelas || diferencaMeses(r.inicio, competencia) < r.parcelas;
+    return !r.parcelas || diferencaMeses(r.inicio, competencia) < r.parcelas - r.parcelaInicial + 1;
   }
 
   private lancamentoDe(r: Recorrencia, competencia: string, valor: number, status: "pago" | "pendente") {
-    const parcela = r.parcelas ? ` (${diferencaMeses(r.inicio, competencia) + 1}/${r.parcelas})` : "";
+    const parcela = r.parcelas ? ` (${r.parcelaInicial + diferencaMeses(r.inicio, competencia)}/${r.parcelas})` : "";
     return {
       tipo: r.tipo,
       escopo: r.escopo,
@@ -142,6 +162,7 @@ export class RecorrenciaService {
       categoriaId: r.categoriaId,
       clienteId: r.clienteId,
       projetoId: r.projetoId,
+      cartaoId: r.cartaoId,
       descricao: r.descricao + parcela,
       quantidade: 1,
       valorUnitCentavos: valor,

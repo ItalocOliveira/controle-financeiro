@@ -7,16 +7,18 @@ import { LancamentoModal } from "@/components/lancamento-modal";
 import { SaidaReservaModal } from "@/components/saida-reserva-modal";
 import { Chip, useAcao } from "@/components/ui";
 import { brl, dataBR } from "@/lib/format";
+import type { CartaoDTO } from "@/server/dto/cartao.dto";
 import type { CategoriaDTO } from "@/server/dto/categoria.dto";
 import type { LancamentoDTO } from "@/server/dto/lancamento.dto";
 import type { ProjetoDTO } from "@/server/dto/projeto.dto";
 import type { ReservaDTO } from "@/server/dto/reserva.dto";
 
-export function ListaLancamentos({ lista, categorias, escopo, competencia, cabecalho, projetos, empresaNome }: {
+export function ListaLancamentos({ lista, categorias, escopo, competencia, cabecalho, projetos, cartoes, empresaNome }: {
   lista: LancamentoDTO[]; categorias: CategoriaDTO[]; escopo: "pessoal" | "empresa"; competencia: string; cabecalho: React.ReactNode;
-  projetos: ProjetoDTO[]; empresaNome: string;
+  projetos: ProjetoDTO[]; cartoes: CartaoDTO[]; empresaNome: string;
 }) {
   const projeto = (id: string | null) => projetos.find((p) => p.id === id);
+  const cartao = (id: string | null) => cartoes.find((c) => c.id === id);
   const [modal, setModal] = useState<{ aberto: boolean; item: LancamentoDTO | null }>({ aberto: false, item: null });
   const despesas = lista.filter((l) => l.tipo === "despesa");
   const receitas = lista.filter((l) => l.tipo === "receita");
@@ -24,7 +26,7 @@ export function ListaLancamentos({ lista, categorias, escopo, competencia, cabec
   const linha = (l: LancamentoDTO) => (
     <tr key={l.id}>
       <td>{l.categoria ? <Chip {...l.categoria} /> : <span className="tag">recebimento</span>}</td>
-      <td>{l.descricao}{l.recorrente && <> <span className="tag">recorrente</span></>}{projeto(l.projetoId) && <> <span className="chip" style={{ "--c": projeto(l.projetoId)!.cor } as React.CSSProperties}>{projeto(l.projetoId)!.nome}</span></>}{l.tipo === "receita" && l.status === "pendente" && <> <span className="tag warn">pendente</span></>}</td>
+      <td>{l.descricao}{l.recorrente && <> <span className="tag">recorrente</span></>}{cartao(l.cartaoId) && <> <span className="tag">{cartao(l.cartaoId)!.nome}</span></>}{projeto(l.projetoId) && <> <span className="chip" style={{ "--c": projeto(l.projetoId)!.cor } as React.CSSProperties}>{projeto(l.projetoId)!.nome}</span></>}{l.tipo === "receita" && l.status === "pendente" && <> <span className="tag warn">pendente</span></>}</td>
       <td>{dataBR(l.data)}</td>
       <td className="r">{l.quantidade.toLocaleString("pt-BR")}</td>
       <td className={`r ${l.tipo === "receita" ? "pos" : ""}`}>{brl(l.totalCentavos)}</td>
@@ -49,7 +51,7 @@ export function ListaLancamentos({ lista, categorias, escopo, competencia, cabec
         )}
       </div>
       <LancamentoModal aberto={modal.aberto} lancamento={modal.item} onFechar={() => setModal({ aberto: false, item: null })}
-        escopo={escopo} categorias={categorias} competencia={competencia} projetos={projetos} empresaNome={empresaNome} />
+        escopo={escopo} categorias={categorias} competencia={competencia} projetos={projetos} cartoes={cartoes} empresaNome={empresaNome} />
     </>
   );
 }

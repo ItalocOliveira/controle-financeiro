@@ -109,11 +109,27 @@ export const clientes = pgTable("clientes", {
   ...timestamps,
 });
 
+/**
+ * Cartão de crédito: só o nome e o dia de fechamento da fatura. As compras feitas depois do
+ * fechamento entram na fatura (competência) do mês seguinte.
+ */
+export const cartoes = pgTable(
+  "cartoes",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    nome: text("nome").notNull(),
+    diaFechamento: integer("dia_fechamento").notNull(),
+    ...timestamps,
+  },
+  (t) => [uniqueIndex("cartoes_nome_uq").on(t.nome)],
+);
+
 export const recorrencias = pgTable("recorrencias", {
   id: uuid("id").primaryKey().defaultRandom(),
   tipo: tipoEnum("tipo").notNull(),
   escopo: escopoEnum("escopo").notNull(),
   categoriaId: uuid("categoria_id").references(() => categorias.id, { onDelete: "restrict" }),
+  cartaoId: uuid("cartao_id").references(() => cartoes.id, { onDelete: "set null" }),
   clienteId: uuid("cliente_id").references(() => clientes.id, { onDelete: "cascade" }),
   projetoId: uuid("projeto_id").references(() => projetos.id, { onDelete: "set null" }),
   descricao: text("descricao").notNull(),
@@ -124,7 +140,10 @@ export const recorrencias = pgTable("recorrencias", {
   dia: integer("dia").notNull(),
   inicio: char("inicio", { length: 7 }).notNull(), // YYYY-MM
   fim: char("fim", { length: 7 }),
+  /** total de parcelas; ao passar da última, a recorrência é excluída (os lançamentos ficam) */
   parcelas: integer("parcelas"),
+  /** número da parcela do mês de `inicio` (compra já em andamento: 4 de 5 começa em 4) */
+  parcelaInicial: integer("parcela_inicial").notNull().default(1),
   ativa: boolean("ativa").notNull().default(true),
   ...timestamps,
 });
@@ -140,6 +159,7 @@ export const lancamentos = pgTable(
     categoriaId: uuid("categoria_id").references(() => categorias.id, { onDelete: "restrict" }),
     clienteId: uuid("cliente_id").references(() => clientes.id, { onDelete: "set null" }),
     projetoId: uuid("projeto_id").references(() => projetos.id, { onDelete: "restrict" }),
+    cartaoId: uuid("cartao_id").references(() => cartoes.id, { onDelete: "set null" }),
     descricao: text("descricao").notNull(),
     quantidade: numeric("quantidade", { precision: 10, scale: 2, mode: "number" }).notNull().default(1),
     valorUnitCentavos: integer("valor_unit_centavos").notNull(),
@@ -189,6 +209,8 @@ export const socios = pgTable("socios", {
 export type Usuario = typeof usuarios.$inferSelect;
 export type Categoria = typeof categorias.$inferSelect;
 export type NovaCategoria = typeof categorias.$inferInsert;
+export type Cartao = typeof cartoes.$inferSelect;
+export type NovoCartao = typeof cartoes.$inferInsert;
 export type Cliente = typeof clientes.$inferSelect;
 export type NovoCliente = typeof clientes.$inferInsert;
 export type Recorrencia = typeof recorrencias.$inferSelect;
