@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { api } from "@/components/api";
 import { Icone } from "@/components/icone";
-import { Campo, Chip, Modal, useAcao, useParametros } from "@/components/ui";
+import { Campo, Chip, InputDinheiro, Modal, useAcao, useParametros } from "@/components/ui";
 import { brl, centavosParaTexto, paraCentavos, pct } from "@/lib/format";
 import type { CartaoDTO } from "@/server/dto/cartao.dto";
 import type { CategoriaDTO } from "@/server/dto/categoria.dto";
@@ -162,7 +162,7 @@ function RecorrenciaModal({ aberto, item, tipoPadrao, categorias, clientes, comp
         )}
         {f.modo === "percentual" && !receita
           ? <Campo rotulo="Percentual (%)"><input className="input" inputMode="decimal" value={f.percentual} onChange={set("percentual")} placeholder="6" /></Campo>
-          : <Campo rotulo="Quantia (R$)"><input className="input" inputMode="decimal" value={f.valor} onChange={set("valor")} placeholder="0,00" /></Campo>}
+          : <Campo rotulo="Quantia (R$)"><InputDinheiro value={f.valor} onChange={(v) => setF({ ...f, valor: v })} /></Campo>}
       </div>
       {!receita && cartoes.length > 0 && (
         <Campo rotulo="Cartão">

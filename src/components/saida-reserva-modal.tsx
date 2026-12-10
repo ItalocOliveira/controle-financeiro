@@ -4,7 +4,7 @@ import { useState } from "react";
 import type { ReservaDTO } from "@/server/dto/reserva.dto";
 import { brl, dataBR, hojeISO, paraCentavos } from "@/lib/format";
 import { api } from "./api";
-import { Campo, Modal, useAcao } from "./ui";
+import { Campo, InputDinheiro, Modal, useAcao } from "./ui";
 
 export function SaidaReservaModal({ aberto, onFechar, reserva }: { aberto: boolean; onFechar: () => void; reserva: ReservaDTO }) {
   const { executar, erro, setErro, ocupado } = useAcao();
@@ -31,7 +31,7 @@ export function SaidaReservaModal({ aberto, onFechar, reserva }: { aberto: boole
     >
       <p className="hint" style={{ textAlign: "left" }}>Saldo disponível: <b>{brl(reserva.saldoCentavos)}</b></p>
       <div className="two">
-        <Campo rotulo="Valor (R$)"><input className="input" inputMode="decimal" value={valor} onChange={(e) => setValor(e.target.value)} placeholder="0,00" autoFocus /></Campo>
+        <Campo rotulo="Valor (R$)"><InputDinheiro value={valor} onChange={setValor} autoFocus /></Campo>
         <Campo rotulo="Data"><input className="input" type="date" value={data} onChange={(e) => setData(e.target.value)} /></Campo>
       </div>
       <Campo rotulo="Motivo"><input className="input" value={motivo} onChange={(e) => setMotivo(e.target.value)} placeholder="Ex.: conserto do notebook" /></Campo>

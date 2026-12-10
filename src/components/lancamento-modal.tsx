@@ -9,7 +9,7 @@ import { competenciaDaCompra } from "@/server/lib/competencia";
 import { CampoProjeto } from "./projetos";
 import { centavosParaTexto, hojeISO, nomeCompetencia, paraCentavos } from "@/lib/format";
 import { api } from "./api";
-import { Campo, Modal, useAcao } from "./ui";
+import { Campo, InputDinheiro, Modal, useAcao } from "./ui";
 
 type Props = {
   aberto: boolean;
@@ -84,7 +84,7 @@ export function LancamentoModal({ aberto, onFechar, escopo, categorias, competen
 
   function salvar() {
     const valor = paraCentavos(f.valor);
-    if (valor === null) return setErro("Informe o valor.");
+    if (!valor) return setErro("Informe o valor.");
     const quantidade = Number(f.quantidade.replace(",", "."));
     const corpo = {
       descricao: f.descricao,
@@ -152,7 +152,7 @@ export function LancamentoModal({ aberto, onFechar, escopo, categorias, competen
       </Campo>
       <div className="two">
         <Campo rotulo="Quantidade"><input className="input" inputMode="decimal" value={f.quantidade} onChange={set("quantidade")} /></Campo>
-        <Campo rotulo="Valor unitário (R$)"><input className="input" inputMode="decimal" value={f.valor} onChange={set("valor")} placeholder="0,00" /></Campo>
+        <Campo rotulo="Valor unitário (R$)"><InputDinheiro value={f.valor} onChange={(v) => mudar({ valor: v })} /></Campo>
       </div>
       {despesa && cartoes.length > 0 && (
         <Campo rotulo="Cartão">

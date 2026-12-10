@@ -5,7 +5,7 @@ import type { ProjetoDTO } from "@/server/dto/projeto.dto";
 import { useEffect, useState } from "react";
 import { api } from "@/components/api";
 import { Icone } from "@/components/icone";
-import { Campo, Modal, useAcao } from "@/components/ui";
+import { Campo, InputDinheiro, Modal, useAcao } from "@/components/ui";
 import { brl, dataBR, hojeISO, nomeCompetencia, paraCentavos, pct } from "@/lib/format";
 import type { ClienteSituacaoDTO, PainelClientesDTO, SituacaoRecebimento } from "@/server/dto/cliente.dto";
 
@@ -160,7 +160,7 @@ function ClienteModal({ aberto, item, projetos, empresaNome, onFechar }: {
           <label className="check"><input type="checkbox" checked={f.recorrente} onChange={set("recorrente")} /> Criar recebimento recorrente</label>
           {f.recorrente && (
             <div className="two">
-              <Campo rotulo="Valor mensal (R$)"><input className="input" inputMode="decimal" value={f.valor} onChange={set("valor")} placeholder="0,00" /></Campo>
+              <Campo rotulo="Valor mensal (R$)"><InputDinheiro value={f.valor} onChange={(v) => setF({ ...f, valor: v })} /></Campo>
               <Campo rotulo="Dia do recebimento"><input className="input" type="number" min={1} max={31} value={f.dia} onChange={set("dia")} /></Campo>
             </div>
           )}

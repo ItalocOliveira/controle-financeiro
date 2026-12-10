@@ -35,3 +35,18 @@ export function paraCentavos(texto: string): number | null {
 }
 
 export const centavosParaTexto = (c: number) => (c / 100).toFixed(2).replace(".", ",");
+
+/** maior valor aceito na digitação: 9 dígitos em centavos (R$ 9.999.999,99), dentro do inteiro de 32 bits do banco */
+const MAX_DIGITOS = 9;
+
+/** centavos → "1.234,56" */
+export const centavosParaMoeda = (c: number) => (c / 100).toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+
+/**
+ * Máscara de digitação da direita para a esquerda: só os dígitos contam e entram pelos centavos
+ * ("" → "0,00"; digitar 1, 4, 9, 9 → "0,01", "0,14", "1,49", "14,99"). Dígitos além do limite são ignorados.
+ */
+export function mascaraDinheiro(texto: string): string {
+  const digitos = texto.replace(/\D/g, "").replace(/^0+/, "").slice(0, MAX_DIGITOS);
+  return centavosParaMoeda(Number(digitos || 0));
+}

@@ -2,7 +2,7 @@
 
 import { useRouter, useSearchParams, usePathname } from "next/navigation";
 import { useEffect, useOptimistic, useState, useTransition, type ReactNode } from "react";
-import { nomeCompetencia, somarMes } from "@/lib/format";
+import { mascaraDinheiro, nomeCompetencia, paraCentavos, somarMes } from "@/lib/format";
 import { Icone } from "./icone";
 
 export function Chip({ cor, icone, nome }: { cor: string; icone: string; nome: string }) {
@@ -155,4 +155,28 @@ export function useAcao() {
     }
   };
   return { executar, erro, setErro, ocupado };
+}
+
+/**
+ * Campo de dinheiro com digitação da direita para a esquerda, começando em 0,00 (como nos apps de banco).
+ * O valor do estado é o texto formatado ("1.234,56"); converta com paraCentavos. Vazio (nunca digitado) aparece como 0,00.
+ */
+export function InputDinheiro({ value, onChange, autoFocus }: { value: string; onChange: (valor: string) => void; autoFocus?: boolean }) {
+  return (
+    <input
+      className="input"
+      inputMode="numeric"
+      autoComplete="off"
+      autoFocus={autoFocus}
+      value={mascaraDinheiro(value)}
+      onChange={(e) => onChange(mascaraDinheiro(e.target.value))}
+      onPaste={(e) => {
+        // colar "14,99" ou "1.234,56" vale o número inteiro, não dígito a dígito
+        const c = paraCentavos(e.clipboardData.getData("text"));
+        if (c === null || c < 0) return;
+        e.preventDefault();
+        onChange(mascaraDinheiro(String(c)));
+      }}
+    />
+  );
 }
