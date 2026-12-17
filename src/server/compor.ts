@@ -63,7 +63,7 @@ export function compor(db: Db) {
     resultado,
     lancamento: new LancamentoService(repos.lancamentos, repos.categorias, repos.recorrencias, repos.excecoes, recorrencia, repos.projetos, repos.cartoes),
     cliente: new ClienteService(repos.clientes, repos.recorrencias, repos.lancamentos, recorrencia),
-    dashboard: new DashboardService(repos.lancamentos, repos.categorias, repos.socios, recorrencia, reserva, resultado),
+    dashboard: new DashboardService(repos.lancamentos, repos.categorias, repos.socios, recorrencia, reserva, resultado, repos.cartoes),
     projeto: new ProjetoService(repos.projetos, repos.repasses, repos.lancamentos, repos.socios, resultado, recorrencia),
     historico: new HistoricoService(resultado, repos.lancamentos, repos.projetos, repos.socios, recorrencia),
   };

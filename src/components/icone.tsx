@@ -1,5 +1,5 @@
 import {
-  Briefcase, Building2, Calculator, Download, FileText, Handshake, History, User, CalendarClock, Car, ChartColumn, ChevronLeft, ChevronRight, CircleEllipsis,
+  Briefcase, Building2, Calculator, Check, ChevronDown, Ellipsis, Download, FileText, Handshake, History, User, CalendarClock, Car, ChartColumn, ChevronLeft, ChevronRight, CircleEllipsis,
   Clapperboard, Code, CreditCard, Fuel, Gamepad2, Gift, GraduationCap, HandCoins, HeartPulse, House,
   Landmark, Laptop, LayoutGrid, Lightbulb, List, LogOut, PawPrint, Pencil, PiggyBank, Plane, Plus,
   Receipt, Repeat, Scissors, Server, ShoppingCart, Sparkles, Tag, Trash2, Users, Utensils, Wifi, Zap,
@@ -16,7 +16,7 @@ const MAPA: Record<string, LucideIcon> = {
   "paw-print": PawPrint, "circle-ellipsis": CircleEllipsis,
   // ícones de interface
   layout: LayoutGrid, chart: ChartColumn, list: List, users: Users, tag: Tag, plus: Plus,
-  left: ChevronLeft, right: ChevronRight, logout: LogOut, pencil: Pencil, trash: Trash2,
+  left: ChevronLeft, right: ChevronRight, check: Check, mais: Ellipsis, down: ChevronDown, logout: LogOut, pencil: Pencil, trash: Trash2,
   handshake: Handshake, history: History, building: Building2, "file-text": FileText, download: Download, user: User,
 };
 

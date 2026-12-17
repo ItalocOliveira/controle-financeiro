@@ -1,7 +1,9 @@
 import { toLancamentoDTO } from "../dto/lancamento.dto";
 import type { Escopo } from "../dto/comum.dto";
 import type { ResumoAnoDTO, ResumoMesDTO } from "../dto/dashboard.dto";
-import { mesesDoAno } from "../lib/competencia";
+import { dataVencimento, hojeISO, mesesDoAno } from "../lib/competencia";
+import { resumirPagamentos, type FaturaDoMes } from "../lib/pagamentos";
+import type { CartaoRepository } from "../repositories/cartao.repository";
 import type { CategoriaRepository } from "../repositories/categoria.repository";
 import type { LancamentoRepository } from "../repositories/lancamento.repository";
 import type { SocioRepository } from "../repositories/socio.repository";
@@ -17,20 +19,23 @@ export class DashboardService {
     private readonly recorrenciaService: RecorrenciaService,
     private readonly reservaService: ReservaService,
     private readonly resultadoService: ResultadoService,
+    private readonly cartoes: CartaoRepository,
   ) {}
 
-  async mes(competencia: string, escopo: Escopo, usuarioId?: string): Promise<ResumoMesDTO> {
+  async mes(competencia: string, escopo: Escopo, usuarioId?: string, hoje = hojeISO()): Promise<ResumoMesDTO> {
     await this.recorrenciaService.gerarAte(competencia);
     // a reserva não é despesa: os lançamentos da categoria de reserva ficam fora dos totais e da distribuição
-    const [reservaCat, doMes, recebimentos, resultado, pessoal, totais, ultimosDoMes, reserva] = await Promise.all([
+    const [reservaCat, doMes, recebidosDoMes, recebimentos, resultado, pessoal, totais, ultimosDoMes, reserva, cartoes] = await Promise.all([
       this.categorias.buscarReserva(),
       this.lancamentos.listarDoMes(competencia, escopo, "despesa"),
+      this.lancamentos.listarDoMes(competencia, escopo, "receita"),
       this.lancamentos.somaPorTipo(competencia, escopo, "receita"),
       escopo === "empresa" ? this.resultadoService.mes(competencia, usuarioId) : null,
       escopo === "pessoal" && usuarioId ? this.resultadoService.pessoal(competencia, usuarioId) : null,
       this.lancamentos.totaisPorCategoria(competencia, escopo),
       this.lancamentos.ultimosDoMes(competencia, escopo, 7),
       escopo === "empresa" ? this.reservaService.resumo(competencia) : null,
+      this.cartoes.listar(),
     ]);
     const reservaId = reservaCat?.id;
     const lista = doMes.filter((r) => r.categoria?.id !== reservaId);
@@ -47,6 +52,11 @@ export class DashboardService {
       .filter((r) => r.categoria?.id !== reservaId)
       .slice(0, 6)
       .map((r) => toLancamentoDTO(r.lancamento, r.categoria));
+    const contas = [...lista, ...recebidosDoMes]
+      .map((r) => toLancamentoDTO(r.lancamento, r.categoria))
+      .sort((a, b) => a.data.localeCompare(b.data) || a.descricao.localeCompare(b.descricao));
+    const faturas = new Map<string, FaturaDoMes>(cartoes.map((c) => [c.id, { nome: c.nome, vencimento: dataVencimento(competencia, c.diaFechamento, c.diaVencimento) }]));
+    const pagamentos = resumirPagamentos(contas.filter((c) => c.tipo === "despesa"), hoje, faturas);
     const socios = (resultado?.socios ?? []).map((s) => ({ nome: s.nome, percentualBp: s.percentualBp, valorCentavos: s.valorCentavos }));
     return {
       competencia,
@@ -58,6 +68,8 @@ export class DashboardService {
       quantidadeLancamentos: lista.length,
       porCategoria,
       ultimos,
+      contas,
+      pagamentos,
       socios,
       reserva,
       resultado,

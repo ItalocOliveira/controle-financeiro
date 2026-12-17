@@ -1,7 +1,7 @@
 import { toLancamentoDTO, type AtualizarLancamentoDTO, type CriarLancamentoDTO, type LancamentoDTO } from "../dto/lancamento.dto";
 import type { Escopo } from "../dto/comum.dto";
 import { NotFoundError } from "../lib/errors";
-import { competenciaDaCompra } from "../lib/competencia";
+import { competenciaDaCompra, hojeISO } from "../lib/competencia";
 import type { CartaoRepository } from "../repositories/cartao.repository";
 import type { CategoriaRepository } from "../repositories/categoria.repository";
 import type { LancamentoRepository } from "../repositories/lancamento.repository";
@@ -90,6 +90,8 @@ export class LancamentoService {
       valorUnitCentavos: valorUnit,
       totalCentavos: total(quantidade, valorUnit),
       editadoManualmente: atual.recorrenciaId ? true : undefined,
+      // marcar como pago grava o dia; voltar para pendente apaga
+      ...(dto.status && dto.status !== atual.status ? { pagoEm: dto.status === "pago" ? hojeISO() : null } : {}),
     });
     return this.porId(id);
   }

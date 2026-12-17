@@ -33,7 +33,7 @@ export function GradeCategorias({ categorias, escopo, seletor }: { categorias: C
             <div className="ic"><Icone nome={c.icone} /></div>
             <h3>{c.nome}</h3>
             <small>
-              {c.ehReserva ? "Reserva em caixa · " : ""}Clique para editar
+              {c.ehReserva ? "Capital de giro · " : ""}Clique para editar
               <span style={{ float: "right" }} onClick={(e) => e.stopPropagation()}>
                 {i > 0 && <button className="btn icon-btn" style={{ width: 26, height: 26 }} aria-label="Mover para antes" onClick={() => mover(i, -1)}><Icone nome="left" size={14} /></button>}
                 {i < categorias.length - 1 && <button className="btn icon-btn" style={{ width: 26, height: 26, marginLeft: 4 }} aria-label="Mover para depois" onClick={() => mover(i, 1)}><Icone nome="right" size={14} /></button>}
@@ -92,7 +92,7 @@ function CategoriaModal({ aberto, item, escopo, onFechar }: { aberto: boolean; i
         </div>
       </Campo>
       {f.escopo === "empresa" && (
-        <label className="check"><input type="checkbox" checked={f.ehReserva} onChange={(e) => setF({ ...f, ehReserva: e.target.checked })} /> Os lançamentos desta categoria alimentam a Reserva em caixa</label>
+        <label className="check"><input type="checkbox" checked={f.ehReserva} onChange={(e) => setF({ ...f, ehReserva: e.target.checked })} /> Os lançamentos desta categoria alimentam o Capital de giro</label>
       )}
       <div className="field preview">
         <label>Pré-visualização</label>

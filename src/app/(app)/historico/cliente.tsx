@@ -67,7 +67,7 @@ export function PainelHistorico({ historico: h, anoInicial }: { historico: Histo
               : <>Repasses a <b>{pessoa.nome}</b> pelos projetos em que participa como terceiro.</>}
           </p>
 
-          <div className="grid kpis">
+          <div className="grid kpis quatro">
             <div className="kpi"><small>Recebido {nomePer}</small><b className="good">{brl(total)}</b></div>
             <div className="kpi"><small>Média por mês</small><b>{brl(Math.round(total / mesesCom))}</b><div className="sub">{mesesCom} {mesesCom > 1 ? "meses" : "mês"} com valores</div></div>
             <div className="kpi"><small>Principal origem</small><b style={{ fontSize: 18 }}>{porOrigem[0]?.nome ?? "—"}</b>
@@ -124,22 +124,18 @@ export function PainelHistorico({ historico: h, anoInicial }: { historico: Histo
           <div className="panel">
             <h2><Icone nome="list" />Extrato{origem && <span className="muted" style={{ fontWeight: 400, fontSize: 12 }}>· só {origens.find((o) => o.id === origem)?.nome}</span>}</h2>
             {linhas.length === 0 ? <p className="vazio">Nada neste período.</p> : (
-              <div className="scroll">
-                <table style={{ minWidth: 640 }}>
-                  <thead><tr><th>Competência</th><th>Origem</th><th>Como foi calculado</th><th className="r">Valor</th><th className="r">% do período</th></tr></thead>
-                  <tbody>
-                    {linhas.map((e, i) => (
-                      <tr key={i}>
-                        <td style={{ whiteSpace: "nowrap" }}>{nomeCompetencia(e.competencia)}</td>
-                        <td><Chip cor={e.origem.cor} icone={e.origem.id === "operacao" ? "building" : "briefcase"} nome={e.origem.nome} /></td>
-                        <td className="muted" style={{ fontSize: 13 }}>{e.regra}{e.pendente && <> <span className="tag warn">a pagar</span></>}</td>
-                        <td className="r">{brl(e.valorCentavos)}</td>
-                        <td className="r muted">{pcTexto(e.valorCentavos, total)}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
+              <ul className="lista lanc">
+                {linhas.map((e, i) => (
+                  <li key={i}>
+                    <div className="txt">
+                      <b><Chip cor={e.origem.cor} icone={e.origem.id === "operacao" ? "building" : "briefcase"} nome={e.origem.nome} /><span className="muted" style={{ fontWeight: 400, fontSize: 12 }}>{nomeCompetencia(e.competencia)}</span></b>
+                      <small>{e.regra}</small>
+                    </div>
+                    {e.pendente && <span className="tag warn">a pagar</span>}
+                    <span className="val">{brl(e.valorCentavos)}<small className="muted" style={{ display: "block", fontWeight: 400, textAlign: "right" }}>{pcTexto(e.valorCentavos, total)}</small></span>
+                  </li>
+                ))}
+              </ul>
             )}
           </div>
         </>

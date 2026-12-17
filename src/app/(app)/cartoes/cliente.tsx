@@ -22,12 +22,13 @@ export function ListaCartoes({ cartoes }: { cartoes: CartaoDTO[] }) {
         {cartoes.length === 0 ? <p className="vazio">Nenhum cartão cadastrado.</p> : (
           <div className="scroll">
             <table style={{ minWidth: 420 }}>
-              <thead><tr><th>Cartão</th><th>Fechamento</th><th /></tr></thead>
+              <thead><tr><th>Cartão</th><th>Fechamento</th><th>Vencimento</th><th /></tr></thead>
               <tbody>
                 {cartoes.map((c) => (
                   <tr key={c.id}>
                     <td><b>{c.nome}</b></td>
                     <td>todo dia {c.diaFechamento}</td>
+                    <td>{c.diaVencimento ? `todo dia ${c.diaVencimento}` : <span className="muted">não informado</span>}</td>
                     <td className="r"><button className="btn icon-btn" aria-label="Editar" onClick={() => setModal({ aberto: true, item: c })}><Icone nome="pencil" /></button></td>
                   </tr>
                 ))}
@@ -43,17 +44,17 @@ export function ListaCartoes({ cartoes }: { cartoes: CartaoDTO[] }) {
 
 function CartaoModal({ aberto, item, onFechar }: { aberto: boolean; item: CartaoDTO | null; onFechar: () => void }) {
   const { executar, erro, setErro, ocupado } = useAcao();
-  const [f, setF] = useState({ nome: "", diaFechamento: "10" });
+  const [f, setF] = useState({ nome: "", diaFechamento: "10", diaVencimento: "" });
 
   useEffect(() => {
     if (!aberto) return;
     setErro(null);
-    setF(item ? { nome: item.nome, diaFechamento: String(item.diaFechamento) } : { nome: "", diaFechamento: "10" });
+    setF(item ? { nome: item.nome, diaFechamento: String(item.diaFechamento), diaVencimento: item.diaVencimento ? String(item.diaVencimento) : "" } : { nome: "", diaFechamento: "10", diaVencimento: "" });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [aberto, item]);
 
   function salvar() {
-    const corpo = { nome: f.nome, diaFechamento: Number(f.diaFechamento) };
+    const corpo = { nome: f.nome, diaFechamento: Number(f.diaFechamento), diaVencimento: f.diaVencimento ? Number(f.diaVencimento) : null };
     executar(() => (item ? api(`/api/cartoes/${item.id}`, "PATCH", corpo) : api("/api/cartoes", "POST", corpo)), onFechar);
   }
   function excluir() {
@@ -74,6 +75,10 @@ function CartaoModal({ aberto, item, onFechar }: { aberto: boolean; item: Cartao
         <input className="input" type="number" min={1} max={31} value={f.diaFechamento} onChange={(e) => setF({ ...f, diaFechamento: e.target.value })} />
       </Campo>
       <p className="hint" style={{ textAlign: "left" }}>Compras feitas depois desse dia entram na fatura do mês seguinte.</p>
+      <Campo rotulo="Dia de vencimento da fatura (opcional)">
+        <input className="input" type="number" min={1} max={31} value={f.diaVencimento} onChange={(e) => setF({ ...f, diaVencimento: e.target.value })} placeholder="Ex.: 10" />
+      </Campo>
+      <p className="hint" style={{ textAlign: "left" }}>Usado em &ldquo;Falta pagar&rdquo; e &ldquo;Próxima conta&rdquo; do mês. Sem ele, vale o dia de fechamento.</p>
       {erro && <div className="erro-box">{erro}</div>}
     </Modal>
   );

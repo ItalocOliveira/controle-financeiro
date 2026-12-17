@@ -28,16 +28,17 @@ export function PainelProjetos({ painel: p }: { painel: PainelProjetosDTO }) {
         </div>
         <button className="btn primary" onClick={() => setModal({ aberto: true, item: null })}><Icone nome="plus" />Novo projeto</button>
       </div>
-      <p className="hint" style={{ textAlign: "left", margin: "-8px 0 6px" }}>
-        Cada projeto define quem participa do resultado. O que não tem projeto é da <b>{p.empresaNome} (operação própria)</b>, 100% {p.empresaNome}.
-      </p>
-      <p className="note" style={{ margin: "0 0 18px" }}>
-        Como cada recebimento de projeto é dividido: <b>recebido − impostos − custos do projeto = lucro do projeto</b> → cada participante recebe o seu % do
-        lucro → a parte da {p.empresaNome} entra no faturamento da {p.empresaNome}. No fim do mês, o lucro da {p.empresaNome} (depois de todos os repasses e
-        despesas) separa a reserva, e o resto é dividido entre os sócios ({p.operacao.socios.map((s) => `${s.nome} ${pct(s.percentualBp)}`).join(" · ")}).
-      </p>
+      <details className="como">
+        <summary>Como o lucro de um projeto é dividido</summary>
+        <p>O que não tem projeto é da <b>{p.empresaNome} (operação própria)</b>, 100% {p.empresaNome}.</p>
+        <p>
+          <b>recebido − impostos − custos do projeto = lucro do projeto</b> → cada participante recebe o seu % do lucro → a parte da {p.empresaNome} entra no
+          faturamento dela. No fim do mês, o lucro da {p.empresaNome} (depois de todos os repasses e despesas) separa a reserva, e o resto é dividido entre
+          os sócios ({p.operacao.socios.map((s) => `${s.nome} ${pct(s.percentualBp)}`).join(" · ")}).
+        </p>
+      </details>
 
-      <div className="grid kpis">
+      <div className="grid kpis quatro">
         <div className="kpi"><small>Recebido em projetos ({p.ano})</small><b className="good">{brl(p.recebidoCentavos)}</b></div>
         <div className="kpi"><small>Repassado a terceiros</small><b>{brl(p.repassadoCentavos)}</b></div>
         <div className="kpi"><small>A repassar</small><b className={p.aRepassarCentavos ? "warn" : ""}>{brl(p.aRepassarCentavos)}</b>

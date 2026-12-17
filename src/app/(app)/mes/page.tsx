@@ -9,7 +9,10 @@ import { lerFiltros, type SP } from "@/lib/params";
 import { sessaoAtual } from "@/server/auth/session";
 import { container } from "@/server/container";
 import type { ResumoMesDTO } from "@/server/dto/dashboard.dto";
+import { AbasMes } from "./abas";
 import { AcoesMes, CardReserva } from "./acoes";
+import { ContasMes } from "./contas";
+import { HeroMes } from "./hero";
 
 export const metadata: Metadata = { title: "Mês" };
 
@@ -26,6 +29,7 @@ export default async function MesPage({ searchParams }: { searchParams: SP }) {
   ]);
   const qs = `?c=${competencia}&e=${escopo}`;
   const empresaNome = r.resultado?.empresaNome ?? r.pessoal?.empresaNome ?? "Empresa";
+  const temHero = escopo === "empresa" ? !!r.resultado : !!r.pessoal?.socio;
 
   return (
     <>
@@ -36,77 +40,96 @@ export default async function MesPage({ searchParams }: { searchParams: SP }) {
         <AcoesMes escopo={escopo} competencia={competencia} categorias={categorias} projetos={projetos} cartoes={cartoes} empresaNome={empresaNome} />
       </div>
 
-      {escopo === "empresa" ? <KpisEmpresa r={r} competencia={competencia} /> : <KpisPessoal r={r} competencia={competencia} />}
+      <div className="mes-grid">
+        {temHero && <HeroMes r={r} competencia={competencia} />}
+        <div className="mes-corpo">
+          <AbasMes anoHref={`/ano${qs}`}
+            resumo={<>
+              {escopo === "empresa" ? <KpisEmpresa r={r} competencia={competencia} /> : <KpisPessoal r={r} competencia={competencia} />}
 
-      {escopo === "empresa" && r.resultado && r.resultado.projetos.length > 0 && (
-        <div className="panel apos-kpis" style={{ marginBottom: 18 }}>
-          <h2><Icone nome="handshake" />Projetos com terceiros<Link className="btn" href={`/projetos${qs}`}>Ver projetos</Link></h2>
-          <div className="projs">
-            {r.resultado.projetos.map((p) => (
-              <ProjetoMesCard key={p.projeto.id} p={p} competencia={competencia} empresaNome={empresaNome}
-                socios={r.resultado!.socios.map((s) => `${s.nome} ${pct(s.percentualBp)}`).join(" · ")} />
-            ))}
-          </div>
-        </div>
-      )}
-
-      {escopo === "pessoal" && r.pessoal?.socio && r.pessoal.repasseCentavos > 0 && <ParaOndeVai r={r} />}
-
-      <hr className="divisor" />
-
-      {r.porCategoria.length === 0 ? (
-        <div className="panel vazio">Nenhuma despesa neste mês.</div>
-      ) : (
-        <div className="grid cats">
-          {r.porCategoria.map((t) => (
-            <div className="cat" key={t.categoria.id} style={{ "--c": t.categoria.cor } as React.CSSProperties}>
-              <div className="ic"><Icone nome={t.categoria.icone} /></div>
-              <h3>{t.categoria.nome}</h3>
-              <b>{brl(t.totalCentavos)}</b>
-              <div className="bar"><i style={{ width: `${t.percentualBp / 100}%` }} /></div>
-              <small>{pct(t.percentualBp, 1)} do total</small>
-            </div>
-          ))}
-        </div>
-      )}
-
-      <div className="grid row2">
-        <div className="panel">
-          <h2>Últimos lançamentos<Link className="btn" href={`/lancamentos${qs}`}>Ver todos</Link></h2>
-          <table><tbody>
-            {escopo === "pessoal" && r.pessoal?.socio && r.pessoal.repasseCentavos !== 0 && (
-              <tr>
-                <td><Chip cor={COR_SALDO} icone="hand-coins" nome={`Repasse da ${empresaNome}`} /></td>
-                <td>Lucro do mês ({pct(r.pessoal.socio.percentualBp)}) <span className="tag">automático</span>{" "}
-                  {r.pessoal.previsto ? <span className="tag warn">previsto</span> : <span className="tag on">fechado</span>}</td>
-                <td className="r pos">+ {brl(r.pessoal.repasseCentavos)}</td>
-              </tr>
-            )}
-            {r.ultimos.map((l) => (
-              <tr key={l.id}>
-                <td>{l.categoria && <Chip {...l.categoria} />}</td>
-                <td>{l.descricao}{l.recorrente && <> <span className="tag">recorrente</span></>}</td>
-                <td className="r">{brl(l.totalCentavos)}</td>
-              </tr>
-            ))}
-          </tbody></table>
-          {!r.ultimos.length && <p className="hint" style={{ textAlign: "left" }}>Nada lançado ainda.</p>}
-        </div>
-        <div className="panel dist">
-          <h2>Distribuição de gastos</h2>
-          <div className="donut-wrap">
-            <Donut dados={r.porCategoria.map((t) => ({ nome: t.categoria.nome, cor: t.categoria.cor, valor: t.totalCentavos }))} />
-            <div className="legend">
-              {r.porCategoria.map((t) => (
-                <div key={t.categoria.id} style={{ "--c": t.categoria.cor } as React.CSSProperties}>
-                  <i /><span>{t.categoria.nome}</span><span>{pct(t.percentualBp)}</span>
+              {escopo === "empresa" && r.resultado && r.resultado.projetos.length > 0 && (
+                <div className="panel" style={{ marginBottom: 14 }}>
+                  <h2><Icone nome="handshake" />Projetos com terceiros<Link className="btn" href={`/projetos${qs}`}>Ver projetos</Link></h2>
+                  <div className="projs">
+                    {r.resultado.projetos.map((p) => (
+                      <ProjetoMesCard key={p.projeto.id} p={p} competencia={competencia} empresaNome={empresaNome}
+                        socios={r.resultado!.socios.map((s) => `${s.nome} ${pct(s.percentualBp)}`).join(" · ")} />
+                    ))}
+                  </div>
                 </div>
-              ))}
-            </div>
-          </div>
+              )}
+
+              {escopo === "pessoal" && r.pessoal?.socio && r.pessoal.repasseCentavos > 0 && <ParaOndeVai r={r} />}
+
+              <Ranking r={r} />
+            </>}
+            contas={<ContasMes contas={r.contas} cartoes={cartoes} competencia={competencia} />}
+            grafico={<>
+              <div className="panel dist" style={{ marginBottom: 14 }}>
+                <h2>Distribuição de gastos</h2>
+                {r.porCategoria.length === 0 ? <p className="vazio">Nenhuma despesa neste mês.</p> : (
+                  <div className="donut-wrap">
+                    <Donut dados={r.porCategoria.map((t) => ({ nome: t.categoria.nome, cor: t.categoria.cor, valor: t.totalCentavos }))} />
+                    <div className="legend">
+                      {r.porCategoria.map((t) => (
+                        <div key={t.categoria.id} style={{ "--c": t.categoria.cor } as React.CSSProperties}>
+                          <i /><span>{t.categoria.nome}</span><span>{pct(t.percentualBp)}</span>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+              </div>
+              <Ranking r={r} />
+              <div className="panel">
+                <h2>Últimos lançamentos<Link className="btn" href={`/lancamentos${qs}`}>Ver todos</Link></h2>
+                <table><tbody>
+                  {escopo === "pessoal" && r.pessoal?.socio && r.pessoal.repasseCentavos !== 0 && (
+                    <tr>
+                      <td><Chip cor={COR_SALDO} icone="hand-coins" nome={`Repasse da ${empresaNome}`} /></td>
+                      <td>Lucro do mês ({pct(r.pessoal.socio.percentualBp)}) <span className="tag">automático</span>{" "}
+                        {r.pessoal.previsto ? <span className="tag warn">previsto</span> : <span className="tag on">fechado</span>}</td>
+                      <td className="r pos">+ {brl(r.pessoal.repasseCentavos)}</td>
+                    </tr>
+                  )}
+                  {r.ultimos.map((l) => (
+                    <tr key={l.id}>
+                      <td>{l.categoria && <Chip {...l.categoria} />}</td>
+                      <td>{l.descricao}{l.recorrente && <> <span className="tag">recorrente</span></>}</td>
+                      <td className="r">{brl(l.totalCentavos)}</td>
+                    </tr>
+                  ))}
+                </tbody></table>
+                {!r.ultimos.length && <p className="hint" style={{ textAlign: "left" }}>Nada lançado ainda.</p>}
+              </div>
+            </>}
+          />
         </div>
       </div>
     </>
+  );
+}
+
+/** despesas por categoria, da maior para a menor */
+function Ranking({ r }: { r: ResumoMesDTO }) {
+  if (r.porCategoria.length === 0) return <div className="panel vazio">Nenhuma despesa neste mês.</div>;
+  const maior = r.porCategoria[0].totalCentavos || 1;
+  return (
+    <div className="panel" style={{ marginBottom: 14 }}>
+      <h2>Despesas por categoria<span className="tag">{brl(r.despesasCentavos)}</span></h2>
+      <ol className="rank">
+        {r.porCategoria.map((t) => (
+          <li key={t.categoria.id} style={{ "--c": t.categoria.cor } as React.CSSProperties}>
+            <span className="ic"><Icone nome={t.categoria.icone} size={16} /></span>
+            <div className="meio">
+              <div className="linha"><b>{t.categoria.nome}</b><span>{brl(t.totalCentavos)}</span></div>
+              <div className="bar"><i style={{ width: `${(t.totalCentavos / maior) * 100}%` }} /></div>
+            </div>
+            <small>{pct(t.percentualBp, 1)}</small>
+          </li>
+        ))}
+      </ol>
+    </div>
   );
 }
 
@@ -127,8 +150,6 @@ function KpisEmpresa({ r, competencia }: { r: ResumoMesDTO; competencia: string 
       <div className="kpi"><small>Receita da {x.empresaNome} {previsto}</small><b>{brl(x.receitaEmpresaCentavos)}</b><div className="sub">recebimentos{previsto ? " previstos" : ""} − repasses</div></div>
       <div className="kpi"><small>Despesas</small><b className="bad">{brl(x.despesasCentavos)}</b>
         {x.impostosCentavos > 0 && <div className="sub">inclui {brl(x.impostosCentavos)} de impostos</div>}</div>
-      <div className="kpi"><small>Lucro da {x.empresaNome} {previsto}</small><b>{brl(x.lucroCentavos)}</b>
-        <div className="sub">− {brl(x.reservaCentavos)} para a reserva{x.reservaRegra === "lucro" ? ` (${pct(x.reservaPercentualBp)})` : ""}<br />= <b>{brl(x.restoCentavos)}</b> a dividir entre os sócios</div></div>
       {r.reserva && <CardReserva reserva={r.reserva} />}
       {x.socios.map((s) => (
         <Link className="kpi socio" key={s.id} href={`/historico?p=socio:${s.id}&c=${competencia}`}>
@@ -169,17 +190,6 @@ function KpisPessoal({ r, competencia }: { r: ResumoMesDTO; competencia: string 
         </div>
         <span className="ver">Ver de onde vem →</span>
       </Link>
-      <div className="kpi"><small>Despesas pessoais</small><b className="bad">{brl(p.despesasCentavos)}</b>
-        {p.repasseCentavos > 0 && <div className="sub">{pct(Math.round((p.despesasCentavos / p.repasseCentavos) * 10_000), 1)} do repasse</div>}</div>
-      <div className="kpi"><small>Saldo do mês {p.previsto && <span className="tag warn">previsto</span>}</small>
-        <b className={p.saldoMesCentavos >= 0 ? "good" : "bad"}>{brl(p.saldoMesCentavos)}</b>
-        <div className="sub">repasse{p.receitasCentavos ? " + receitas" : ""} − despesas</div></div>
-      <div className="kpi"><small>Saldo acumulado</small>
-        <b>{brl(p.previsto ? p.acumuladoFechadoCentavos : p.acumuladoComPrevistoCentavos)}</b>
-        <div className="sub">
-          {p.previsto ? <>meses fechados{p.desde ? ` desde ${p.desde.slice(5)}/${p.desde.slice(0, 4)}` : ""}<br />com os meses previstos: {brl(p.acumuladoComPrevistoCentavos)}</>
-            : <>desde {p.desde ? `${p.desde.slice(5)}/${p.desde.slice(0, 4)}` : "o início"}</>}
-        </div></div>
     </div>
   );
 }

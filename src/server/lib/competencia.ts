@@ -42,6 +42,15 @@ export function competenciaDaCompra(data: string, diaFechamento?: number | null)
   return diaFechamento && Number(data.slice(8, 10)) > diaFechamento ? somarMeses(c, 1) : c;
 }
 
+/**
+ * Vencimento da fatura de uma competência. A fatura de um mês é a que fecha nele; se o vencimento cai antes do
+ * fechamento (fecha dia 25, vence dia 5), ele é no mês seguinte. Sem dia de vencimento, vale o do fechamento.
+ */
+export function dataVencimento(c: Competencia, diaFechamento: number, diaVencimento?: number | null): string {
+  if (!diaVencimento) return dataNaCompetencia(c, diaFechamento);
+  return dataNaCompetencia(diaVencimento >= diaFechamento ? c : somarMeses(c, 1), diaVencimento);
+}
+
 export function hojeISO(d: Date = new Date()) {
   return `${competenciaDe(d)}-${String(d.getDate()).padStart(2, "0")}`;
 }

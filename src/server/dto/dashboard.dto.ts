@@ -9,6 +9,15 @@ export interface TotalCategoriaDTO {
   percentualBp: number;
 }
 
+/** o que já foi pago e o que falta pagar das despesas do mês */
+export interface PagamentosMesDTO {
+  pagoCentavos: number;
+  faltaPagarCentavos: number;
+  quantidadePendentes: number;
+  /** a conta pendente mais próxima; compras do mesmo cartão juntas viram a fatura ("fatura:<cartaoId>") */
+  proxima: { id: string; descricao: string; data: string; totalCentavos: number; atrasada: boolean } | null;
+}
+
 export interface ResumoMesDTO {
   competencia: string;
   escopo: "pessoal" | "empresa";
@@ -19,6 +28,9 @@ export interface ResumoMesDTO {
   quantidadeLancamentos: number;
   porCategoria: TotalCategoriaDTO[];
   ultimos: LancamentoDTO[];
+  /** despesas e recebimentos do mês por data (sem a reserva): base da aba Contas */
+  contas: LancamentoDTO[];
+  pagamentos: PagamentosMesDTO;
   socios: { nome: string; percentualBp: number; valorCentavos: number }[];
   reserva: ReservaDTO | null;
   /** empresa: recebimentos → repasses → despesas → lucro → reserva → sócios */

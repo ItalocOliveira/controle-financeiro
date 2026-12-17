@@ -34,8 +34,11 @@ type Estado = {
   repeticao: Repeticao; parcelas: string; parcelaAtual: string;
 };
 
-export function LancamentoModal({ aberto, onFechar, escopo, categorias, competencia, lancamento, projetos = [], cartoes = [], empresaNome }: Props) {
+export function LancamentoModal({ aberto, onFechar, escopo: escopoAba, categorias, competencia, lancamento, projetos = [], cartoes = [], empresaNome }: Props) {
   const { executar, erro, setErro, ocupado } = useAcao();
+  // o cartão é um só para os dois lados: novo lançamento pode ir para Pessoal ou Empresa (a aba aberta vem marcada)
+  const [escopoEsc, setEscopoEsc] = useState<"pessoal" | "empresa">(escopoAba);
+  const escopo = lancamento ? lancamento.escopo : escopoEsc;
   const cats = categorias.filter((c) => c.escopo === escopo && c.tipo === "despesa");
   const dataPadrao = hojeISO().startsWith(competencia) ? hojeISO() : `${competencia}-01`;
   const sugerida = (data: string, cartaoId: string) => competenciaDaCompra(data, cartoes.find((c) => c.id === cartaoId)?.diaFechamento);
@@ -48,6 +51,7 @@ export function LancamentoModal({ aberto, onFechar, escopo, categorias, competen
   useEffect(() => {
     if (!aberto) return;
     setErro(null);
+    setEscopoEsc(escopoAba);
     setF(
       lancamento
         ? {
@@ -129,6 +133,19 @@ export function LancamentoModal({ aberto, onFechar, escopo, categorias, competen
         </>
       }
     >
+      {!lancamento && (
+        <Campo rotulo="Lançar em">
+          <div className="seg seg-form">
+            {(["pessoal", "empresa"] as const).map((e) => (
+              <button key={e} type="button" className={escopo === e ? "on" : ""}
+                onClick={() => { setEscopoEsc(e); mudar({ categoriaId: categorias.find((c) => c.escopo === e && c.tipo === "despesa")?.id ?? "", projetoId: "" }); }}>
+                {e === "pessoal" ? "Pessoal" : empresaNome ?? "Empresa"}
+              </button>
+            ))}
+          </div>
+          <span className="note">Gasto misto no mesmo cartão: lance duas vezes, uma em cada lado.</span>
+        </Campo>
+      )}
       {!lancamento && (
         <Campo rotulo="Tipo">
           <div className="seg">

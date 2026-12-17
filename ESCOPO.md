@@ -18,7 +18,7 @@ Origem: planilhas "Fatura do Cartão por Categoria" (pessoal) e "Folha de Pagame
 1. **Login** — nenhuma página acessível sem sessão; sem cadastro público.
 2. **Dashboard mensal** — seletor de mês/ano, abas Pessoal / Empresa, cards por categoria com cor e ícone, total geral, gráfico.
    - Empresa: recebimentos → repasses a terceiros → receita da empresa → despesas (com impostos) → **lucro da empresa** → reserva → resto dividido entre os sócios (cards dos sócios em destaque, com "de onde vem": operação própria × projetos).
-   - Empresa: card **Reserva em caixa** — entrada do mês = `RESERVA_PERCENTUAL` (5%) do lucro da empresa, depois de repasses e despesas e antes da divisão entre os sócios. Até `RESERVA_SOBRE_LUCRO_DESDE`, vale a regra antiga (lançamentos da categoria "Reserva em caixa"). Saldo = Σ entradas até o mês − saídas registradas. A reserva não é despesa.
+   - Empresa: card **Capital de giro** (a reserva em caixa) — entrada do mês = `RESERVA_PERCENTUAL` (5%) do lucro da empresa, depois de repasses e despesas e antes da divisão entre os sócios. Até `RESERVA_SOBRE_LUCRO_DESDE`, vale a regra antiga (lançamentos da categoria "Reserva em caixa"). Saldo = Σ entradas até o mês − saídas registradas. A reserva não é despesa.
    - Empresa: painel **Projetos com terceiros** — por projeto: recebido − impostos − custos = lucro do projeto, a parte de cada terceiro (com "Marcar como pago") e a parte da empresa.
    - Pessoal: com o usuário vinculado a um sócio, a parte dele no lucro da empresa entra como receita (**prevista** até a virada do mês, depois **fechada**), com saldo do mês, saldo acumulado e "para onde vai o seu repasse".
 3. **Visão anual** — 12 meses por categoria, despesas × recebimentos.

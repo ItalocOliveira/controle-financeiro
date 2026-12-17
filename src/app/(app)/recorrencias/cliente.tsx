@@ -21,6 +21,18 @@ export function ListaRecorrencias({ tipo, lista, categorias, clientes, competenc
   const projeto = (id: string | null) => projetos.find((p) => p.id === id);
   const { definir } = useParametros();
   const [modal, setModal] = useState<{ aberto: boolean; item: RecorrenciaDTO | null }>({ aberto: false, item: null });
+  const ativas = lista.filter((r) => r.ativa);
+  const totalMes = ativas.filter((r) => r.modo !== "percentual").reduce((x, r) => x + r.valorCentavos, 0);
+  const grupos: { chave: string; titulo: React.ReactNode; itens: RecorrenciaDTO[] }[] = [];
+  for (const r of lista) {
+    const chave = r.categoria?.id ?? "receita";
+    let g = grupos.find((x) => x.chave === chave);
+    if (!g) {
+      g = { chave, titulo: r.categoria ? <Chip {...r.categoria} /> : <span className="tag on">Recebimentos</span>, itens: [] };
+      grupos.push(g);
+    }
+    g.itens.push(r);
+  }
 
   return (
     <>
@@ -36,29 +48,34 @@ export function ListaRecorrencias({ tipo, lista, categorias, clientes, competenc
         As regras ativas geram os lançamentos automaticamente todo mês. Editar um lançamento gerado não altera a regra.
         Recorrências com número de parcelas são excluídas sozinhas depois da última parcela; os lançamentos já gerados continuam.
       </p>
-      <div className="panel">
-        {lista.length === 0 ? <p className="vazio">Nenhuma recorrência cadastrada.</p> : (
-          <div className="scroll">
-            <table style={{ minWidth: 700 }}>
-              <thead><tr><th>{tipo === "despesa" ? "Categoria" : "Cliente"}</th><th>Descrição</th><th>Escopo</th><th>Quando</th><th>Valor</th><th className="r">Mensal</th><th>Status</th><th /></tr></thead>
-              <tbody>
-                {lista.map((r) => (
-                  <tr key={r.id} style={r.ativa ? undefined : { opacity: 0.55 }}>
-                    <td>{r.categoria ? <Chip {...r.categoria} /> : <b>{r.cliente?.nome ?? "—"}</b>}</td>
-                    <td>{r.descricao}{projeto(r.projetoId) && <> <span className="chip" style={{ "--c": projeto(r.projetoId)!.cor } as React.CSSProperties}>{projeto(r.projetoId)!.nome}</span></>}</td>
-                    <td><span className="tag">{r.escopo}</span></td>
-                    <td>dia {r.dia}{r.parcelas ? ` · ${r.parcelaInicial > 1 ? `parcelas ${r.parcelaInicial} a ${r.parcelas}` : `${r.parcelas}x`}` : ""}</td>
-                    <td>{r.modo === "percentual" ? `${pct(r.percentualBp ?? 0)} dos recebimentos` : "fixo"}</td>
-                    <td className={`r ${tipo === "receita" ? "pos" : ""}`}>{r.modo === "percentual" ? "variável" : brl(r.valorCentavos)}</td>
-                    <td><span className={`tag ${r.ativa ? "on" : ""}`}>{r.ativa ? "ativa" : "pausada"}</span></td>
-                    <td className="r"><button className="btn icon-btn" aria-label="Editar" onClick={() => setModal({ aberto: true, item: r })}><Icone nome="pencil" /></button></td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
+      <div className="grid kpis tres">
+        <div className="kpi"><small>Ativas</small><b>{ativas.length}<span className="muted" style={{ fontSize: 13 }}> de {lista.length}</span></b></div>
+        <div className="kpi"><small>Total por mês</small><b className={tipo === "receita" ? "good" : ""}>{brl(totalMes)}</b></div>
+        <div className="kpi"><small>Com parcelas</small><b>{ativas.filter((r) => r.parcelas).length}</b></div>
       </div>
+      {grupos.length === 0 ? <div className="panel vazio">Nenhuma recorrência cadastrada.</div> : grupos.map((g) => (
+        <div className="panel grupo" key={g.chave}>
+          <h2>{g.titulo}<span className="muted">{g.itens.length} {g.itens.length === 1 ? "regra" : "regras"}</span>
+            <b>{brl(g.itens.filter((r) => r.ativa && r.modo !== "percentual").reduce((x, r) => x + r.valorCentavos, 0))}</b></h2>
+          <ul className="lista lanc">
+            {g.itens.map((r) => (
+              <li key={r.id} style={r.ativa ? undefined : { opacity: 0.55 }}>
+                <button type="button" className="txt abre" onClick={() => setModal({ aberto: true, item: r })} aria-label={`Editar ${r.descricao}`}>
+                  <b>{r.descricao}</b>
+                  <small>
+                    dia {r.dia} · {r.escopo === "empresa" ? empresaNome : "pessoal"}
+                    {r.parcelas ? ` · ${r.parcelaInicial > 1 ? `parcelas ${r.parcelaInicial} a ${r.parcelas}` : `${r.parcelas}x`}` : ""}
+                    {projeto(r.projetoId) && ` · ${projeto(r.projetoId)!.nome}`}
+                    {!r.ativa && " · pausada"}
+                  </small>
+                </button>
+                {r.modo === "percentual" && <span className="tag">{pct(r.percentualBp ?? 0)} dos recebimentos</span>}
+                <span className={`val ${tipo === "receita" ? "pos" : ""}`}>{r.modo === "percentual" ? "variável" : brl(r.valorCentavos)}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      ))}
       <RecorrenciaModal {...modal} tipoPadrao={tipo} categorias={categorias} clientes={clientes} competencia={competencia} projetos={projetos} cartoes={cartoes} empresaNome={empresaNome}
         onFechar={() => setModal({ aberto: false, item: null })} />
     </>

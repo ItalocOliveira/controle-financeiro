@@ -308,7 +308,7 @@ function Empresa({ r }: { r: RelatorioMesDTO }) {
         { l: `Receita da ${x.empresaNome}`, v: brl(x.receitaEmpresaCentavos), sub: "recebimentos - repasses" },
         { l: "Despesas", v: brl(x.despesasCentavos), cor: VERMELHO, sub: x.impostosCentavos ? `${brlBase(x.impostosCentavos)} de impostos` : undefined },
         { l: `Lucro da ${x.empresaNome}`, v: brl(x.lucroCentavos), cor: x.lucroCentavos < 0 ? VERMELHO : undefined, sub: x.aReceberCentavos ? "previsto, antes da reserva" : "antes da reserva" },
-        { l: "Reserva em caixa", v: brl(reserva?.saldoCentavos ?? 0), sub: `+ ${brlBase(x.reservaCentavos)} no mês (${reservaTxt})` },
+        { l: "Capital de giro", v: brl(reserva?.saldoCentavos ?? 0), sub: `+ ${brlBase(x.reservaCentavos)} no mês (${reservaTxt})` },
         ...x.socios.map((y) => ({
           l: `${y.nome} (${pctBp(y.percentualBp)})${y.voce ? " · você" : ""}`, v: brl(y.valorCentavos), destaque: true,
           sub: `${brlBase(y.operacaoCentavos)} operação${y.projetosCentavos ? ` · ${brlBase(y.projetosCentavos)} projetos` : ""}`,
@@ -322,7 +322,7 @@ function Empresa({ r }: { r: RelatorioMesDTO }) {
         { op: "=", nome: `Receita da ${x.empresaNome}`, v: x.receitaEmpresaCentavos, res: true },
         { op: "-", nome: "Despesas", det: `impostos ${brlBase(x.impostosCentavos)} · demais ${brlBase(x.despesasCentavos - x.impostosCentavos)}`, v: x.despesasCentavos, cor: VERMELHO },
         { op: "=", nome: `Lucro da ${x.empresaNome}`, v: x.lucroCentavos, res: true },
-        { op: "-", nome: "Reserva em caixa", det: `${reservaTxt} (não é despesa)`, v: x.reservaCentavos },
+        { op: "-", nome: "Reserva (capital de giro)", det: `${reservaTxt} (não é despesa)`, v: x.reservaCentavos },
         { op: "=", nome: "A dividir entre os sócios", v: x.restoCentavos, res: true },
         ...x.socios.map((y) => ({
           op: ">", nome: `${y.nome} (${pctBp(y.percentualBp)})${y.voce ? " · você" : ""}`, socio: true, v: y.valorCentavos,
@@ -439,7 +439,7 @@ function Empresa({ r }: { r: RelatorioMesDTO }) {
 
       {reserva && (
         <>
-          <Secao titulo="Reserva em caixa" cor="#4dd0e1" />
+          <Secao titulo="Capital de giro" cor="#4dd0e1" />
           <View style={s.dois} wrap={false}>
             <View style={[s.box, { flex: 1, marginRight: 8 }]}>
               <Fl l="Saldo no início do mês" v={brl(r.reservaInicioCentavos)} />

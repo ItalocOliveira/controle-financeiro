@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  COMPETENCIA_RE, competenciaDaCompra, dataNaCompetencia, diferencaMeses, somarMeses, ultimoDia,
+  COMPETENCIA_RE, competenciaDaCompra, dataNaCompetencia, dataVencimento, diferencaMeses, somarMeses, ultimoDia,
 } from "@/server/lib/competencia";
 
 describe("somarMeses", () => {
@@ -57,5 +57,24 @@ describe("COMPETENCIA_RE", () => {
   it("aceita AAAA-MM válidos e recusa o resto", () => {
     for (const ok of ["2026-01", "2026-12"]) expect(COMPETENCIA_RE.test(ok)).toBe(true);
     for (const ruim of ["2026-13", "2026-00", "26-01", "2026-1", "2026-01-01", ""]) expect(COMPETENCIA_RE.test(ruim)).toBe(false);
+  });
+});
+
+describe("dataVencimento", () => {
+  it("vencendo depois do fechamento, é no mesmo mês", () => {
+    expect(dataVencimento("2026-12", 3, 10)).toBe("2026-12-10");
+  });
+
+  it("vencendo antes do fechamento, é no mês seguinte", () => {
+    expect(dataVencimento("2026-12", 25, 5)).toBe("2027-01-05");
+  });
+
+  it("sem dia de vencimento, usa o do fechamento", () => {
+    expect(dataVencimento("2026-12", 18)).toBe("2026-12-18");
+    expect(dataVencimento("2026-12", 18, null)).toBe("2026-12-18");
+  });
+
+  it("limita ao último dia do mês", () => {
+    expect(dataVencimento("2027-02", 20, 31)).toBe("2027-02-28");
   });
 });

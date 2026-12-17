@@ -119,6 +119,8 @@ export const cartoes = pgTable(
     id: uuid("id").primaryKey().defaultRandom(),
     nome: text("nome").notNull(),
     diaFechamento: integer("dia_fechamento").notNull(),
+    /** dia em que a fatura vence; sem ele, o app usa o dia de fechamento como referência */
+    diaVencimento: integer("dia_vencimento"),
     ...timestamps,
   },
   (t) => [uniqueIndex("cartoes_nome_uq").on(t.nome)],

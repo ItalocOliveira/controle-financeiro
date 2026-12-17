@@ -1,6 +1,8 @@
 "use client";
 
+import Link from "next/link";
 import { useState } from "react";
+import { api } from "@/components/api";
 import { Icone } from "@/components/icone";
 import { Modal } from "@/components/ui";
 import { LancamentoModal } from "@/components/lancamento-modal";
@@ -14,9 +16,31 @@ import type { ReservaDTO } from "@/server/dto/reserva.dto";
 export function AcoesMes(p: { escopo: "pessoal" | "empresa"; competencia: string; categorias: CategoriaDTO[]; projetos: ProjetoDTO[]; cartoes: CartaoDTO[]; empresaNome: string }) {
   const [aberto, setAberto] = useState(false);
   const [pdf, setPdf] = useState(false);
+  const [menu, setMenu] = useState(false);
+  async function sair() {
+    await api("/api/auth/logout", "POST").catch(() => {});
+    window.location.href = "/login";
+  }
   return (
     <>
-      <button className="btn" onClick={() => setPdf(true)}><Icone nome="file-text" />PDF</button>
+      <button className="btn icon-btn" aria-label="Opções" onClick={() => setMenu(true)}><Icone nome="mais" /></button>
+      <Modal titulo="Opções" aberto={menu} onFechar={() => setMenu(false)}>
+        <div className="opcoes">
+          <div className="grupo-op">
+            <small>Nesta tela</small>
+            <button type="button" onClick={() => { setMenu(false); setPdf(true); }}><Icone nome="file-text" /><span>Relatório do mês em PDF<em>Pessoal ou Empresa, com os lançamentos</em></span></button>
+          </div>
+          <div className="grupo-op">
+            <small>Cadastros</small>
+            <Link href="/clientes" onClick={() => setMenu(false)}><Icone nome="users" /><span>Clientes</span></Link>
+            <Link href="/categorias" onClick={() => setMenu(false)}><Icone nome="tag" /><span>Categorias</span></Link>
+            <Link href="/cartoes" onClick={() => setMenu(false)}><Icone nome="credit-card" /><span>Cartões<em>Fechamento e vencimento da fatura</em></span></Link>
+          </div>
+          <div className="grupo-op">
+            <button type="button" className="sair" onClick={sair}><Icone nome="logout" /><span>Sair</span></button>
+          </div>
+        </div>
+      </Modal>
       <button className="btn primary" onClick={() => setAberto(true)}><Icone nome="plus" />Lançamento</button>
       <LancamentoModal aberto={aberto} onFechar={() => setAberto(false)} {...p} />
       <PdfModal aberto={pdf} onFechar={() => setPdf(false)} escopo={p.escopo} competencia={p.competencia} empresaNome={p.empresaNome} />
@@ -96,7 +120,7 @@ export function CardReserva({ reserva }: { reserva: ReservaDTO }) {
   return (
     <div className="kpi" style={{ borderColor: "color-mix(in srgb,#4dd0e1 40%,var(--line))" }}>
       <small style={{ display: "flex", alignItems: "center", gap: 6 }}>
-        <Icone nome="piggy-bank" size={14} style={{ color: "#4dd0e1" }} />Reserva em caixa
+        <Icone nome="piggy-bank" size={14} style={{ color: "#4dd0e1" }} />Capital de giro
       </small>
       <b>{brl(reserva.saldoCentavos)}</b>
       <small>
